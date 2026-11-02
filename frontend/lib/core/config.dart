@@ -14,3 +14,13 @@ class ApiConfig {
   static const Duration requestTimeout = Duration(seconds: 20);
   static const Duration streamTimeout  = Duration(minutes: 30);
 }
+  
+  /// Bypasses CORS for external images by routing through our backend
+  String? proxyImage(String? url) {
+    if (url == null || url.isEmpty) return null;
+    if (url.startsWith('/')) return url;
+    if (url.startsWith('http')) {
+      return '${ApiConfig.baseUrl}/books/proxy-image?url=${Uri.encodeComponent(url)}';
+    }
+    return url;
+  }

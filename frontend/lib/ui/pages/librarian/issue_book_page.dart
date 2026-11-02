@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -23,13 +24,17 @@ class _IssueBookPageState extends State<IssueBookPage> {
   // student
   final _studentCtl = TextEditingController();
   User? _student;
-  bool _studentBusy = false;
+  List<User> _studentSuggestions = [];
+  Timer? _studentDebounce;
+  bool _studentTyping = false;
   String? _studentError;
 
   // book
   final _bookCtl = TextEditingController();
   Book? _book;
-  bool _bookBusy = false;
+  List<Book> _bookSuggestions = [];
+  Timer? _bookDebounce;
+  bool _bookTyping = false;
   String? _bookError;
 
   // issue
@@ -38,77 +43,92 @@ class _IssueBookPageState extends State<IssueBookPage> {
 
   @override
   void dispose() {
+    _studentDebounce?.cancel();
     _studentCtl.dispose();
+    _bookDebounce?.cancel();
     _bookCtl.dispose();
     _daysCtl.dispose();
     super.dispose();
   }
 
   // ── lookup student by number ──
-  Future<void> _findStudent() async {
-    final q = _studentCtl.text.trim();
-    if (q.isEmpty) return;
-    setState(() {
-      _studentBusy = true;
-      _studentError = null;
-      _student = null;
-    });
+  Future<void> _liveSearchStudent(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _studentSuggestions = [];
+        _studentTyping = false;
+      });
+      return;
+    }
+    setState(() => _studentTyping = true);
 
     final repo = context.read<UsersRepository>();
-    final res = await repo.list(search: q, role: 'student', size: 50);
+    final res = await repo.list(search: q, role: 'student', size: 8);
 
     if (!mounted) return;
-    setState(() => _studentBusy = false);
-
     switch (res) {
       case Ok(:final data):
-        final items = data.items;
-        if (items.isEmpty) {
-          setState(() => _studentError = 'No student found');
-          break;
-        }
-        final match = items.firstWhere(
-          (u) => u.studentNumber == q,
-          orElse: () => items.first,
-        );
-        setState(() => _student = match);
-      case Err(:final error):
-        setState(() => _studentError = error.toString());
+        setState(() {
+          _studentSuggestions = data.items;
+          _studentTyping = false;
+        });
+      case Err():
+        setState(() {
+          _studentSuggestions = [];
+          _studentTyping = false;
+        });
     }
   }
 
-  // ── lookup book by code ──
-  Future<void> _findBook() async {
-    final q = _bookCtl.text.trim();
-    if (q.isEmpty) return;
+  void _selectStudent(User u) {
     setState(() {
-      _bookBusy = true;
-      _bookError = null;
-      _book = null;
+      _student = u;
+      _studentCtl.text = '${u.studentNumber} — ${u.name}';
+      _studentSuggestions = [];
+      _studentError = null;
     });
+    FocusScope.of(context).unfocus();
+  }
+
+  // ── lookup book by code ──
+  Future<void> _liveSearchBook(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) {
+      setState(() {
+        _bookSuggestions = [];
+        _bookTyping = false;
+      });
+      return;
+    }
+    setState(() => _bookTyping = true);
 
     final repo = context.read<BooksRepository>();
-    final res = await repo.list(search: q, size: 50);
+    final res = await repo.list(search: q, size: 8);
 
     if (!mounted) return;
-    setState(() => _bookBusy = false);
-
     switch (res) {
       case Ok(:final data):
-        final items = data.items;
-        if (items.isEmpty) {
-          setState(() => _bookError = 'No book found');
-          break;
-        }
-        final ql = q.toLowerCase();
-        final match = items.firstWhere(
-          (b) => (b.bookCode ?? '').toLowerCase() == ql,
-          orElse: () => items.first,
-        );
-        setState(() => _book = match);
-      case Err(:final error):
-        setState(() => _bookError = error.toString());
+        setState(() {
+          _bookSuggestions = data.items;
+          _bookTyping = false;
+        });
+      case Err():
+        setState(() {
+          _bookSuggestions = [];
+          _bookTyping = false;
+        });
     }
+  }
+
+  void _selectBook(Book b) {
+    setState(() {
+      _book = b;
+      _bookCtl.text = '${b.bookCode ?? ""} — ${b.title}';
+      _bookSuggestions = [];
+      _bookError = null;
+    });
+    FocusScope.of(context).unfocus();
   }
 
   // ── issue ──
@@ -139,6 +159,8 @@ class _IssueBookPageState extends State<IssueBookPage> {
           _book = null;
           _studentCtl.clear();
           _bookCtl.clear();
+          _studentSuggestions = [];
+          _bookSuggestions = [];
           _daysCtl.text = '14';
         });
       case Err(:final error):
@@ -213,36 +235,103 @@ class _IssueBookPageState extends State<IssueBookPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _studentCtl,
-                  onSubmitted: (_) => _findStudent(),
-                  decoration: const InputDecoration(
-                    labelText: 'Student number',
-                    hintText: 'e.g. 240023015',
-                    prefixIcon: Icon(Icons.badge_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                height: 56,
-                child: ElevatedButton.icon(
-                  onPressed: _studentBusy ? null : _findStudent,
-                  icon: _studentBusy
-                      ? const SizedBox(
-                          width: 14, height: 14,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.search_rounded, size: 18),
-                  label: const Text('Find'),
-                ),
-              ),
-            ],
+          TextField(
+            controller: _studentCtl,
+            onChanged: (val) {
+              if (_studentDebounce?.isActive ?? false) _studentDebounce!.cancel();
+              _studentDebounce = Timer(const Duration(milliseconds: 300), () {
+                _liveSearchStudent(val);
+              });
+            },
+            decoration: InputDecoration(
+              labelText: 'Search by student number or name',
+              hintText: 'e.g. 240023015 or Muhammadjon',
+              prefixIcon: const Icon(Icons.search_rounded),
+              border: const OutlineInputBorder(),
+              suffixIcon: _studentTyping
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : null,
+            ),
           ),
+          if (_studentSuggestions.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: DiiColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  for (final u in _studentSuggestions)
+                    InkWell(
+                      onTap: () => _selectStudent(u),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34, height: 34,
+                              decoration: const BoxDecoration(
+                                color: DiiColors.blue,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                _initials(u.name),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    u.name,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${u.studentNumber} · ${u.department ?? ""} · Year ${u.year ?? ""}',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: DiiColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded,
+                                size: 18, color: DiiColors.textSecondary),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (_studentError != null) ...[
             const SizedBox(height: 10),
             _errorBox(_studentError!),
@@ -264,36 +353,101 @@ class _IssueBookPageState extends State<IssueBookPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _bookCtl,
-                  onSubmitted: (_) => _findBook(),
-                  decoration: const InputDecoration(
-                    labelText: 'Book code',
-                    hintText: 'e.g. CS-001',
-                    prefixIcon: Icon(Icons.qr_code_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                height: 56,
-                child: ElevatedButton.icon(
-                  onPressed: _bookBusy ? null : _findBook,
-                  icon: _bookBusy
-                      ? const SizedBox(
-                          width: 14, height: 14,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: Colors.white))
-                      : const Icon(Icons.search_rounded, size: 18),
-                  label: const Text('Find'),
-                ),
-              ),
-            ],
+          TextField(
+            controller: _bookCtl,
+            onChanged: (val) {
+              if (_bookDebounce?.isActive ?? false) _bookDebounce!.cancel();
+              _bookDebounce = Timer(const Duration(milliseconds: 300), () {
+                _liveSearchBook(val);
+              });
+            },
+            decoration: InputDecoration(
+              labelText: 'Search by title, author, code, or ISBN',
+              hintText: 'e.g. CS-001, Clean Code, Robert Martin, 978...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              border: const OutlineInputBorder(),
+              suffixIcon: _bookTyping
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : null,
+            ),
           ),
+          if (_bookSuggestions.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: DiiColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  for (final b in _bookSuggestions)
+                    InkWell(
+                      onTap: () => _selectBook(b),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 10),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34, height: 46,
+                              decoration: BoxDecoration(
+                                color: DiiColors.blue,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              alignment: Alignment.center,
+                              child: const Icon(Icons.menu_book_rounded,
+                                  color: DiiColors.yellow, size: 16),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    b.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${b.bookCode ?? ""} · ${b.author} · ${b.availableCopies}/${b.totalCopies} copies',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: DiiColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Icon(Icons.chevron_right_rounded,
+                                size: 18, color: DiiColors.textSecondary),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
           if (_bookError != null) ...[
             const SizedBox(height: 10),
             _errorBox(_bookError!),
