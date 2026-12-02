@@ -10,7 +10,10 @@ from app.models.enums import UserRole, UserStatus
 class UserOut(BaseModel):
     id: uuid.UUID
     student_number: str
-    email: EmailStr
+    # Existing imported student records may use reserved placeholder domains
+    # (for example, .invalid). Output schemas must serialize stored values;
+    # strict validation remains on UserCreateIn for newly-created accounts.
+    email: str
     name: str
     role: UserRole
     status: UserStatus

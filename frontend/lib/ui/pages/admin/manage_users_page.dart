@@ -6,6 +6,7 @@ import '../../../core/breakpoints.dart';
 import '../../../core/colors.dart';
 import '../../../core/constants.dart';
 import '../../../core/result.dart';
+import '../../../data/api/api_exception.dart';
 import '../../../data/models/enums.dart';
 import '../../../data/models/paginated.dart';
 import '../../../data/models/user.dart';
@@ -25,7 +26,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   final _searchCtrl = TextEditingController();
   String _search = '';
   String? _roleFilter;
-  late Future<Ok<Paginated<User>>?> _future;
+  late Future<Result<Paginated<User>>> _future;
 
   @override
   void initState() {
@@ -41,14 +42,11 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   }
 
   void _reload() {
-    _future = context
-        .read<UsersRepository>()
-        .list(
-          role: _roleFilter,
-          search: _search.isEmpty ? null : _search,
-          size: 100,
-        )
-        .then((r) => r is Ok<Paginated<User>> ? r : null);
+    _future = context.read<UsersRepository>().list(
+      role: _roleFilter,
+      search: _search.isEmpty ? null : _search,
+      size: 100,
+    );
   }
 
   Future<void> _toggleBlock(User u) async {
@@ -427,6 +425,18 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
               _roleChip('admin', 'Admins'),
             ],
           ),
+          const SizedBox(height: 10),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'This directory shows accounts that can sign in. Students without login accounts are listed in the full student roster.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.4,
+                color: DiiColors.textSecondary,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -466,7 +476,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   }
 
   Widget _body(bool isPhone, bool isAdmin) {
-    return FutureBuilder<Ok<Paginated<User>>?>(
+    return FutureBuilder<Result<Paginated<User>>>(
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
@@ -475,10 +485,18 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
             child: Center(child: CircularProgressIndicator()),
           );
         }
-        final ok = snap.data;
-        if (ok == null || ok.data.items.isEmpty) return _empty();
-
-        final users = ok.data.items;
+        final result = snap.data;
+        if (result == null)
+          return _loadError('Unable to load users. Please refresh.');
+        if (result is Err<Paginated<User>>) {
+          final error = result.error;
+          final message = error is ApiException
+              ? error.friendlyMessage
+              : error.toString();
+          return _loadError(message);
+        }
+        final users = (result as Ok<Paginated<User>>).data.items;
+        if (users.isEmpty) return _empty();
         final blocked = users.where((u) => u.isBlocked).length;
 
         return Column(
@@ -869,6 +887,38 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     if (p.length == 1) return p.first[0].toUpperCase();
     return (p.first[0] + p.last[0]).toUpperCase();
   }
+
+  Widget _loadError(String message) => Container(
+    padding: const EdgeInsets.all(36),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.cloud_off_rounded, size: 48, color: DiiColors.danger),
+        const SizedBox(height: 12),
+        Text(
+          'Could not load users',
+          style: GoogleFonts.interTight(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: DiiColors.textSecondary),
+        ),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(
+          onPressed: () => setState(_reload),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Try again'),
+        ),
+      ],
+    ),
+  );
 
   Widget _empty() => Container(
     padding: const EdgeInsets.all(60),

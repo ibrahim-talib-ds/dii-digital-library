@@ -261,18 +261,32 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   Widget _directorySwitch() {
-    return Wrap(
-      spacing: 8,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ChoiceChip(
-          label: const Text('Student accounts'),
-          selected: !_showRoster,
-          onSelected: (_) => setState(() => _showRoster = false),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Login accounts'),
+              selected: !_showRoster,
+              onSelected: (_) => setState(() => _showRoster = false),
+            ),
+            ChoiceChip(
+              label: const Text('Full student roster'),
+              selected: _showRoster,
+              onSelected: (_) => setState(() => _showRoster = true),
+            ),
+          ],
         ),
-        ChoiceChip(
-          label: const Text('Full student roster'),
-          selected: _showRoster,
-          onSelected: (_) => setState(() => _showRoster = true),
+        const SizedBox(height: 8),
+        const Text(
+          'Login accounts can sign in to the library. The full roster also includes students who do not have an account yet.',
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.4,
+            color: DiiColors.textSecondary,
+          ),
         ),
       ],
     );
@@ -1324,7 +1338,11 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
   }
 
   Widget _historyRow(Borrowing b) {
-    final returnedLate = b.isReturned && b.dueAt != null && b.returnedAt != null && b.returnedAt!.isAfter(b.dueAt!);
+    final returnedLate =
+        b.isReturned &&
+        b.dueAt != null &&
+        b.returnedAt != null &&
+        b.returnedAt!.isAfter(b.dueAt!);
     final isOverdue = b.isOverdue || returnedLate;
     final statusColor = isOverdue
         ? DiiColors.danger
