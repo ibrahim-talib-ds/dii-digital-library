@@ -12,13 +12,20 @@ class BorrowingIn(BaseModel):
     notes: Optional[str] = None
 
 
+class StudentBorrowRequestIn(BaseModel):
+    student_number: str = Field(min_length=4, max_length=20)
+    book_id: uuid.UUID
+    notes: Optional[str] = None
+
+
 class ApproveIn(BaseModel):
     days: int = Field(default=14, ge=1, le=90)
 
 
 class BorrowingOut(BaseModel):
     id: uuid.UUID
-    user_id: uuid.UUID
+    user_id: Optional[uuid.UUID] = None
+    student_id: str
     book_id: uuid.UUID
     status: BorrowStatus
     days: int

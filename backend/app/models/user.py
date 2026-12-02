@@ -13,6 +13,7 @@ class User(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     student_number: str = Field(max_length=20, unique=True, index=True)
+    student_id: Optional[str] = Field(default=None, foreign_key="students.student_number", unique=True, index=True)
     email: str = Field(max_length=120, unique=True, index=True)
     name: str = Field(max_length=120)
     password_hash: str = Field(max_length=255)

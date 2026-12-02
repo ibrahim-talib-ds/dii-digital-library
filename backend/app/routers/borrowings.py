@@ -7,9 +7,10 @@ from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import Book, Borrowing, Notification, User
+from app.models import Book, Borrowing, Notification, User, Student
 from app.models.enums import BorrowStatus, NotificationType, UserRole
 from app.schemas import BorrowingIn, BorrowingOut, ApproveIn, BorrowingListOut
+from app.schemas.borrowing import StudentBorrowRequestIn
 from app.auth.deps import CurrentUser, StaffUser
 
 
@@ -35,15 +36,17 @@ def _hydrate(session: Session, b: Borrowing) -> BorrowingOut:
         out.book_title = book.title
         out.book_cover = book.cover_url
         out.book_code  = book.book_code
-    student = session.get(User, b.user_id)
+    student = session.get(Student, b.student_id)
     if student:
-        out.student_name   = student.name
+        out.student_name = student.name
         out.student_number = student.student_number
     return out
 
 
-def _notify(session: Session, user_id: uuid.UUID, ntype: NotificationType,
+def _notify(session: Session, user_id: uuid.UUID | None, ntype: NotificationType,
             title: str, body: str, related_id: uuid.UUID | None = None):
+    if user_id is None:
+        return
     n = Notification(
         user_id=user_id,
         type=ntype,
@@ -68,6 +71,28 @@ def _notify_staff(session: Session, ntype: NotificationType,
         _notify(session, u.id, ntype, title, body, related_id)
 
 
+def _assert_student_eligible(student: Student) -> None:
+    today = datetime.now(timezone.utc).date()
+    if student.study_status == "active":
+        return
+    if student.study_status == "short_term":
+        if student.enrollment_start and student.enrollment_end and student.enrollment_start <= today <= student.enrollment_end:
+            return
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Student enrolment period is not active")
+    if student.study_status == "temporary_leave":
+        if student.leave_borrowing_allowed:
+            return
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "New borrowing is disabled during temporary leave")
+    if student.study_status == "graduated" and student.alumni_borrowing_allowed:
+        return
+    labels = {
+        "left_university": "Student has left the university",
+        "graduated": "Graduated students cannot borrow by default",
+        "suspended": "Student borrowing is suspended",
+    }
+    raise HTTPException(status.HTTP_403_FORBIDDEN, labels.get(student.study_status, "Student is not eligible to borrow"))
+
+
 # ═══════════════════════════════════════════════════════════════
 # POST /borrowings — student requests a book
 # ═══════════════════════════════════════════════════════════════
@@ -77,62 +102,109 @@ def request_borrow(
     session: Annotated[Session, Depends(get_session)],
     user: CurrentUser,
 ):
-    # Serialize requests for the same student so concurrent requests cannot
-    # bypass duplicate-request and borrowing-limit checks.
-    user = session.exec(
-        select(User).where(User.id == user.id).with_for_update()
-    ).one()
+    if user.role != UserRole.student or not user.student_id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "A linked student account is required")
+    student = session.exec(
+        select(Student).where(Student.student_number == user.student_id).with_for_update()
+    ).first()
+    if not student:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student profile not found")
+    _assert_student_eligible(student)
 
     book = session.get(Book, body.book_id)
     if not book or book.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
 
-    # no duplicate active request
-    dup = session.exec(
-        select(Borrowing).where(
-            Borrowing.user_id == user.id,
-            Borrowing.book_id == book.id,
-            Borrowing.status.in_([
-                BorrowStatus.pending,
-                BorrowStatus.approved,
-                BorrowStatus.overdue,
-            ]),
-        )
-    ).first()
+    dup = session.exec(select(Borrowing).where(
+        Borrowing.student_id == student.student_number,
+        Borrowing.book_id == book.id,
+        Borrowing.status.in_([BorrowStatus.pending, BorrowStatus.approved, BorrowStatus.overdue]),
+    )).first()
     if dup:
-        raise HTTPException(status.HTTP_409_CONFLICT,
-                            "You already have an active request for this book")
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already have an active request for this book")
 
-    # total active loans check
-    active = session.exec(
-        select(func.count()).select_from(Borrowing).where(
-            Borrowing.user_id == user.id,
-            Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
-        )
-    ).one()
-    if active >= user.borrow_limit:
-        raise HTTPException(status.HTTP_409_CONFLICT,
-                            f"Borrow limit reached ({user.borrow_limit})")
+    active = session.exec(select(func.count()).select_from(Borrowing).where(
+        Borrowing.student_id == student.student_number,
+        Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+    )).one()
+    if active >= student.borrow_limit:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Borrow limit reached ({student.borrow_limit})")
 
     b = Borrowing(
         user_id=user.id,
+        student_id=student.student_number,
         book_id=book.id,
         status=BorrowStatus.pending,
         notes=body.notes,
     )
     session.add(b)
-    session.flush()  # get id
-
-    _notify_staff(
-        session, NotificationType.request,
-        "New borrow request",
-        f'{user.name} requested "{book.title}"',
-        related_id=b.id,
-    )
-
+    session.flush()
+    _notify_staff(session, NotificationType.request, "New borrow request",
+                  f'{student.name} requested "{book.title}"', related_id=b.id)
     session.commit()
     session.refresh(b)
     return _hydrate(session, b)
+
+
+# ═══════════════════════════════════════════════════════════════
+# POST /borrowings/request-for-student — staff records a verified request
+# for a student who does not have a digital-library login account.
+# ═══════════════════════════════════════════════════════════════
+@router.post("/request-for-student", response_model=BorrowingOut, status_code=status.HTTP_201_CREATED)
+def request_for_student(
+    body: StudentBorrowRequestIn,
+    session: Annotated[Session, Depends(get_session)],
+    staff: StaffUser,
+):
+    student = session.exec(
+        select(Student).where(Student.student_number == body.student_number).with_for_update()
+    ).first()
+    if not student:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found. Verify and register the student first.")
+    _assert_student_eligible(student)
+    book = session.get(Book, body.book_id)
+    if not book or book.deleted_at is not None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
+    if not book.pdf_url:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Select a digital book with an online file")
+    duplicate = session.exec(select(Borrowing).where(
+        Borrowing.student_id == student.student_number,
+        Borrowing.book_id == book.id,
+        Borrowing.status.in_([BorrowStatus.pending, BorrowStatus.approved, BorrowStatus.overdue]),
+    )).first()
+    if duplicate:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Student already has an active request or loan for this book")
+    active = session.exec(select(func.count()).select_from(Borrowing).where(
+        Borrowing.student_id == student.student_number,
+        Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+    )).one()
+    if active >= student.borrow_limit:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Student borrowing limit reached ({student.borrow_limit})")
+    account = session.exec(select(User).where(
+        User.student_id == student.student_number,
+        User.role == UserRole.student,
+        User.deleted_at.is_(None),
+    )).first()
+    if account and account.status.value != "active":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Student library account is blocked")
+    borrowing = Borrowing(
+        user_id=account.id if account else None,
+        student_id=student.student_number,
+        book_id=book.id,
+        status=BorrowStatus.pending,
+        notes=body.notes or f"Requested at the library by {staff.name}; student identity verified.",
+    )
+    session.add(borrowing)
+    session.flush()
+    _notify_staff(session, NotificationType.request, "Student borrowing request",
+                  f'{student.name} ({student.student_number}) requested "{book.title}"',
+                  related_id=borrowing.id)
+    _notify(session, account.id if account else None, NotificationType.request,
+            "Borrowing request recorded", f'Your request for "{book.title}" is awaiting librarian approval.',
+            related_id=borrowing.id)
+    session.commit()
+    session.refresh(borrowing)
+    return _hydrate(session, borrowing)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -145,7 +217,7 @@ def my_borrowings(
 ):
     rows = session.exec(
         select(Borrowing)
-        .where(Borrowing.user_id == user.id)
+        .where(Borrowing.student_id == user.student_id)
         .order_by(Borrowing.requested_at.desc())
     ).all()
     return [_hydrate(session, b) for b in rows]
@@ -207,26 +279,27 @@ def approve(
         raise HTTPException(status.HTTP_409_CONFLICT, "Not pending")
 
     student = session.exec(
-        select(User).where(User.id == b.user_id).with_for_update()
+        select(Student).where(Student.student_number == b.student_id).with_for_update()
     ).first()
-    if not student or student.status != "active":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Student account is not active")
-    active_loans = session.exec(
-        select(func.count()).select_from(Borrowing).where(
-            Borrowing.user_id == student.id,
-            Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
-        )
-    ).one()
+    if not student:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student record not found")
+    _assert_student_eligible(student)
+    if b.user_id:
+        account = session.get(User, b.user_id)
+        if not account or account.status.value != "active" or account.deleted_at is not None:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Student login account is not active")
+    active_loans = session.exec(select(func.count()).select_from(Borrowing).where(
+        Borrowing.student_id == student.student_number,
+        Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+    )).one()
     if active_loans >= student.borrow_limit:
         raise HTTPException(status.HTTP_409_CONFLICT, "Student has reached the borrowing limit")
-    existing_loan = session.exec(
-        select(Borrowing).where(
-            Borrowing.user_id == student.id,
-            Borrowing.book_id == b.book_id,
-            Borrowing.id != b.id,
-            Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
-        )
-    ).first()
+    existing_loan = session.exec(select(Borrowing).where(
+        Borrowing.student_id == student.student_number,
+        Borrowing.book_id == b.book_id,
+        Borrowing.id != b.id,
+        Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+    )).first()
     if existing_loan:
         raise HTTPException(status.HTTP_409_CONFLICT, "Student already has this book")
 
@@ -237,6 +310,19 @@ def approve(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
     if book.available_copies <= 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "No copies available")
+    if book.pdf_url and b.user_id is None:
+        account = session.exec(select(User).where(
+            User.student_id == student.student_number,
+            User.role == UserRole.student,
+            User.status == "active",
+            User.deleted_at.is_(None),
+        )).first()
+        if not account:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Create or link a verified active login account before approving digital access.",
+            )
+        b.user_id = account.id
 
     now = datetime.now(timezone.utc)
     b.status      = BorrowStatus.approved
@@ -348,19 +434,18 @@ def issue_book(
     session: Annotated[Session, Depends(get_session)],
     staff: StaffUser,
 ):
-    # 1) find student
+    # Resolve the canonical student identity; login accounts are optional.
     student = session.exec(
-        select(User).where(
-            (User.student_number == body.student_number) &
-            (User.role == UserRole.student)
-        ).with_for_update()
+        select(Student).where(Student.student_number == body.student_number).with_for_update()
     ).first()
     if not student:
-        raise HTTPException(status.HTTP_404_NOT_FOUND,
-                            "Student not found")
-    if student.status != "active" or student.deleted_at is not None:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Student account is not active")
-
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found. Register the student first.")
+    _assert_student_eligible(student)
+    account = session.exec(select(User).where(
+        User.student_id == student.student_number,
+        User.role == UserRole.student,
+        User.deleted_at.is_(None),
+    )).first()
     # 2) find book by code
     book = session.exec(
         select(Book).where(
@@ -380,7 +465,7 @@ def issue_book(
     # 4) student has no active loan for this book
     dup = session.exec(
         select(Borrowing).where(
-            Borrowing.user_id == student.id,
+            Borrowing.student_id == student.student_number,
             Borrowing.book_id == book.id,
             Borrowing.status.in_([BorrowStatus.pending, BorrowStatus.approved, BorrowStatus.overdue]),
         )
@@ -392,7 +477,7 @@ def issue_book(
     # 5) borrow limit
     active = session.exec(
         select(func.count()).select_from(Borrowing).where(
-            Borrowing.user_id == student.id,
+            Borrowing.student_id == student.student_number,
             Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
         )
     ).one()
@@ -403,7 +488,8 @@ def issue_book(
     # 6) create active loan directly
     now = datetime.now(timezone.utc)
     b = Borrowing(
-        user_id=student.id,
+        user_id=account.id if account else None,
+        student_id=student.student_number,
         book_id=book.id,
         status=BorrowStatus.approved,
         days=body.days,
@@ -419,7 +505,7 @@ def issue_book(
 
     # 7) notify student
     _notify(
-        session, student.id, NotificationType.approved,
+        session, account.id if account else None, NotificationType.approved,
         "Book issued",
         f'"{book.title}" issued to you at the counter — due in {body.days} days',
         related_id=b.id,

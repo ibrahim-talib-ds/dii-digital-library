@@ -2,7 +2,7 @@ import '../../core/result.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../models/user.dart';
-import '../models/student_roster_entry.dart';
+import '../models/student.dart';
 import '../models/paginated.dart';
 
 class UsersRepository {
@@ -64,15 +64,70 @@ class UsersRepository {
     }
   }
 
-  Future<Result<List<StudentRosterEntry>>> studentRoster() async {
+  Future<Result<Paginated<Student>>> listStudents({
+    String? search,
+    String? studyStatus,
+    int page = 1,
+    int size = 100,
+  }) async {
     try {
-      final data = await _client.get('/users/student-roster');
-      final items = ((data as Map<String, dynamic>)['items'] as List<dynamic>)
-          .map(
-            (item) => StudentRosterEntry.fromJson(item as Map<String, dynamic>),
-          )
-          .toList();
-      return Ok(items);
+      final data = await _client.get(
+        '/students',
+        query: {
+          if (search != null && search.isNotEmpty) 'search': search,
+          if (studyStatus != null && studyStatus.isNotEmpty)
+            'study_status': studyStatus,
+          'page': '$page',
+          'size': '$size',
+        },
+      );
+      return Ok(
+        Paginated.fromJson(data as Map<String, dynamic>, Student.fromJson),
+      );
+    } on ApiException catch (e) {
+      return Err(e);
+    } catch (e) {
+      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
+    }
+  }
+
+  Future<Result<Student>> quickRegister({
+    required String studentNumber,
+    required String name,
+    String? email,
+    String? department,
+    String? course,
+    int? year,
+  }) async {
+    try {
+      final data = await _client.post(
+        '/students',
+        body: {
+          'student_number': studentNumber,
+          'name': name,
+          if (email != null && email.isNotEmpty) 'email': email,
+          if (department != null && department.isNotEmpty)
+            'department': department,
+          if (course != null && course.isNotEmpty) 'course': course,
+          if (year != null) 'year': year,
+          'study_status': 'active',
+        },
+      );
+      return Ok(Student.fromJson(data as Map<String, dynamic>));
+    } on ApiException catch (e) {
+      return Err(e);
+    } catch (e) {
+      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
+    }
+  }
+
+  Future<Result<Student>> updateStudent(
+    String number,
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final data = await _client.patch('/students/$number', body: body);
+      return Ok(Student.fromJson(data as Map<String, dynamic>));
     } on ApiException catch (e) {
       return Err(e);
     } catch (e) {

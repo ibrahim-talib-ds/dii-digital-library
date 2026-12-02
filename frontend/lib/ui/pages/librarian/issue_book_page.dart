@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -7,7 +8,7 @@ import '../../../core/breakpoints.dart';
 import '../../../core/colors.dart';
 import '../../../core/result.dart';
 import '../../../data/models/book.dart';
-import '../../../data/models/user.dart';
+import '../../../data/models/student.dart';
 import '../../../data/repositories/books_repository.dart';
 import '../../../data/repositories/borrowings_repository.dart';
 import '../../../data/repositories/users_repository.dart';
@@ -23,8 +24,8 @@ class IssueBookPage extends StatefulWidget {
 class _IssueBookPageState extends State<IssueBookPage> {
   // student
   final _studentCtl = TextEditingController();
-  User? _student;
-  List<User> _studentSuggestions = [];
+  Student? _student;
+  List<Student> _studentSuggestions = [];
   Timer? _studentDebounce;
   bool _studentTyping = false;
   String? _studentError;
@@ -64,14 +65,19 @@ class _IssueBookPageState extends State<IssueBookPage> {
     setState(() => _studentTyping = true);
 
     final repo = context.read<UsersRepository>();
-    final res = await repo.list(search: q, role: 'student', size: 8);
+    final res = await repo.listStudents(search: q, size: 8);
 
     if (!mounted) return;
     switch (res) {
       case Ok(:final data):
         setState(() {
-          _studentSuggestions = data.items;
+          _studentSuggestions = data.items
+              .where((student) => student.canBorrow)
+              .toList();
           _studentTyping = false;
+          _studentError = _studentSuggestions.isEmpty
+              ? 'No currently eligible students found. Check the Study Status or enrolment dates.'
+              : null;
         });
       case Err():
         setState(() {
@@ -81,7 +87,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
     }
   }
 
-  void _selectStudent(User u) {
+  void _selectStudent(Student u) {
     setState(() {
       _student = u;
       _studentCtl.text = '${u.studentNumber} — ${u.name}';
@@ -152,8 +158,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
 
     switch (res) {
       case Ok():
-        _snack('Issued "${_book!.title}" to ${_student!.name}',
-            DiiColors.blue);
+        _snack('Issued "${_book!.title}" to ${_student!.name}', DiiColors.blue);
         setState(() {
           _student = null;
           _book = null;
@@ -169,9 +174,8 @@ class _IssueBookPageState extends State<IssueBookPage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
@@ -212,13 +216,15 @@ class _IssueBookPageState extends State<IssueBookPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Issue Book',
-            style: GoogleFonts.interTight(
-              fontSize: 28,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textPrimary,
-              letterSpacing: -0.5,
-            )),
+        Text(
+          'Issue Book',
+          style: GoogleFonts.interTight(
+            fontSize: 28,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textPrimary,
+            letterSpacing: -0.5,
+          ),
+        ),
         const SizedBox(height: 4),
         const Text(
           'Issue a physical book to a student at the counter',
@@ -239,7 +245,8 @@ class _IssueBookPageState extends State<IssueBookPage> {
           TextField(
             controller: _studentCtl,
             onChanged: (val) {
-              if (_studentDebounce?.isActive ?? false) _studentDebounce!.cancel();
+              if (_studentDebounce?.isActive ?? false)
+                _studentDebounce!.cancel();
               _studentDebounce = Timer(const Duration(milliseconds: 300), () {
                 _liveSearchStudent(val);
               });
@@ -253,7 +260,8 @@ class _IssueBookPageState extends State<IssueBookPage> {
                   ? const Padding(
                       padding: EdgeInsets.all(14),
                       child: SizedBox(
-                        width: 16, height: 16,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
@@ -282,11 +290,14 @@ class _IssueBookPageState extends State<IssueBookPage> {
                       onTap: () => _selectStudent(u),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: [
                             Container(
-                              width: 34, height: 34,
+                              width: 34,
+                              height: 34,
                               decoration: const BoxDecoration(
                                 color: DiiColors.blue,
                                 shape: BoxShape.circle,
@@ -323,8 +334,11 @@ class _IssueBookPageState extends State<IssueBookPage> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded,
-                                size: 18, color: DiiColors.textSecondary),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: DiiColors.textSecondary,
+                            ),
                           ],
                         ),
                       ),
@@ -371,7 +385,8 @@ class _IssueBookPageState extends State<IssueBookPage> {
                   ? const Padding(
                       padding: EdgeInsets.all(14),
                       child: SizedBox(
-                        width: 16, height: 16,
+                        width: 16,
+                        height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       ),
                     )
@@ -400,18 +415,24 @@ class _IssueBookPageState extends State<IssueBookPage> {
                       onTap: () => _selectBook(b),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: [
                             Container(
-                              width: 34, height: 46,
+                              width: 34,
+                              height: 46,
                               decoration: BoxDecoration(
                                 color: DiiColors.blue,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               alignment: Alignment.center,
-                              child: const Icon(Icons.menu_book_rounded,
-                                  color: DiiColors.yellow, size: 16),
+                              child: const Icon(
+                                Icons.menu_book_rounded,
+                                color: DiiColors.yellow,
+                                size: 16,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -439,8 +460,11 @@ class _IssueBookPageState extends State<IssueBookPage> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.chevron_right_rounded,
-                                size: 18, color: DiiColors.textSecondary),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: DiiColors.textSecondary,
+                            ),
                           ],
                         ),
                       ),
@@ -453,10 +477,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
             const SizedBox(height: 10),
             _errorBox(_bookError!),
           ],
-          if (_book != null) ...[
-            const SizedBox(height: 12),
-            _bookTile(_book!),
-          ],
+          if (_book != null) ...[const SizedBox(height: 12), _bookTile(_book!)],
         ],
       ),
     );
@@ -495,14 +516,14 @@ class _IssueBookPageState extends State<IssueBookPage> {
           onPressed: _issuing
               ? null
               : () => setState(() {
-                    _student = null;
-                    _book = null;
-                    _studentCtl.clear();
-                    _bookCtl.clear();
-                    _studentError = null;
-                    _bookError = null;
-                    _daysCtl.text = '14';
-                  }),
+                  _student = null;
+                  _book = null;
+                  _studentCtl.clear();
+                  _bookCtl.clear();
+                  _studentError = null;
+                  _bookError = null;
+                  _daysCtl.text = '14';
+                }),
           icon: const Icon(Icons.clear_rounded, size: 18),
           label: const Text('Reset'),
         ),
@@ -516,9 +537,12 @@ class _IssueBookPageState extends State<IssueBookPage> {
             ),
             icon: _issuing
                 ? const SizedBox(
-                    width: 16, height: 16,
+                    width: 16,
+                    height: 16,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white),
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.check_circle_rounded, size: 18),
             label: Text(_issuing ? 'Issuing…' : 'Issue Book'),
@@ -548,27 +572,33 @@ class _IssueBookPageState extends State<IssueBookPage> {
           Row(
             children: [
               Container(
-                width: 32, height: 32,
+                width: 32,
+                height: 32,
                 decoration: const BoxDecoration(
-                  color: DiiColors.blue, shape: BoxShape.circle,
+                  color: DiiColors.blue,
+                  shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Text(step,
-                    style: GoogleFonts.interTight(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                    )),
+                child: Text(
+                  step,
+                  style: GoogleFonts.interTight(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Icon(icon, size: 18, color: DiiColors.blue),
               const SizedBox(width: 8),
-              Text(title,
-                  style: GoogleFonts.interTight(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                    color: DiiColors.textPrimary,
-                  )),
+              Text(
+                title,
+                style: GoogleFonts.interTight(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: DiiColors.textPrimary,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -578,7 +608,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
     );
   }
 
-  Widget _studentTile(User u) {
+  Widget _studentTile(Student u) {
     final initials = _initials(u.name);
     return Container(
       padding: const EdgeInsets.all(14),
@@ -590,28 +620,34 @@ class _IssueBookPageState extends State<IssueBookPage> {
       child: Row(
         children: [
           Container(
-            width: 44, height: 44,
+            width: 44,
+            height: 44,
             decoration: const BoxDecoration(
-              color: DiiColors.blue, shape: BoxShape.circle,
+              color: DiiColors.blue,
+              shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Text(initials,
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                )),
+            child: Text(
+              initials,
+              style: GoogleFonts.inter(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(u.name,
-                    style: GoogleFonts.interTight(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: DiiColors.textPrimary,
-                    )),
+                Text(
+                  u.name,
+                  style: GoogleFonts.interTight(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: DiiColors.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '${u.studentNumber} · ${u.department ?? "—"} · Year ${u.year ?? "—"}',
@@ -620,16 +656,23 @@ class _IssueBookPageState extends State<IssueBookPage> {
                     color: DiiColors.textSecondary,
                   ),
                 ),
-                Text(u.email,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: DiiColors.textSecondary,
-                    )),
+                Text(
+                  u.hasAccount
+                      ? 'Login account registered'
+                      : 'No login account required for counter borrowing',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: DiiColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
-          const Icon(Icons.check_circle_rounded,
-              color: DiiColors.blue, size: 22),
+          const Icon(
+            Icons.check_circle_rounded,
+            color: DiiColors.blue,
+            size: 22,
+          ),
         ],
       ),
     );
@@ -646,34 +689,42 @@ class _IssueBookPageState extends State<IssueBookPage> {
       child: Row(
         children: [
           Container(
-            width: 44, height: 60,
+            width: 44,
+            height: 60,
             decoration: BoxDecoration(
               color: DiiColors.blue,
               borderRadius: BorderRadius.circular(6),
             ),
             alignment: Alignment.center,
-            child: const Icon(Icons.menu_book_rounded,
-                color: DiiColors.yellow, size: 22),
+            child: const Icon(
+              Icons.menu_book_rounded,
+              color: DiiColors.yellow,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(b.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.interTight(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: DiiColors.textPrimary,
-                    )),
+                Text(
+                  b.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.interTight(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: DiiColors.textPrimary,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text('Code: ${b.bookCode} · Author: ${b.author}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: DiiColors.textSecondary,
-                    )),
+                Text(
+                  'Code: ${b.bookCode} · Author: ${b.author}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: DiiColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
                   '${b.availableCopies} / ${b.totalCopies} copies available',
@@ -703,15 +754,17 @@ class _IssueBookPageState extends State<IssueBookPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded,
-              color: DiiColors.danger, size: 18),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: DiiColors.danger,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(msg,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: DiiColors.danger,
-                )),
+            child: Text(
+              msg,
+              style: const TextStyle(fontSize: 12.5, color: DiiColors.danger),
+            ),
           ),
         ],
       ),

@@ -6,7 +6,7 @@ from sqlalchemy import func
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import Book, Borrowing, User
+from app.models import Book, Borrowing, User, Student
 from app.models.enums import BorrowStatus, UserRole
 from app.auth.deps import StaffUser
 
@@ -39,9 +39,7 @@ def summary(
     ).one()
 
     total_students = session.exec(
-        select(func.count()).select_from(User).where(
-            User.deleted_at.is_(None), User.role == UserRole.student
-        )
+        select(func.count()).select_from(Student)
     ).one()
 
     total_librarians = session.exec(
@@ -113,9 +111,9 @@ def overdue(
 ):
     now = datetime.now(timezone.utc)
     stmt = (
-        select(Borrowing, Book.title, User.name, User.student_number)
+        select(Borrowing, Book.title, Student.name, Student.student_number)
         .join(Book, Book.id == Borrowing.book_id)
-        .join(User, User.id == Borrowing.user_id)
+        .join(Student, Student.student_number == Borrowing.student_id)
         .where(
             Borrowing.status == BorrowStatus.approved,
             Borrowing.due_at < now,
@@ -129,7 +127,7 @@ def overdue(
         days_overdue = (now - b.due_at).days if b.due_at else 0
         result.append({
             "borrowing_id": str(b.id),
-            "user_id": str(b.user_id),
+            "user_id": str(b.user_id) if b.user_id else None,
             "student_name": user_name,
             "student_number": student_number,
             "book_id": str(b.book_id),

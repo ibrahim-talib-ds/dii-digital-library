@@ -328,7 +328,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'All Users',
+                'Login Accounts',
                 style: GoogleFonts.interTight(
                   fontSize: isPhone ? 22 : 28,
                   fontWeight: FontWeight.w900,
@@ -356,7 +356,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                     ),
                   ),
                   Text(
-                    'User Directory',
+                    'Account Directory',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       color: DiiColors.textSecondary,
@@ -429,7 +429,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           const Align(
             alignment: Alignment.centerLeft,
             child: Text(
-              'This directory shows accounts that can sign in. Students without login accounts are listed in the full student roster.',
+              'This directory manages login accounts. For all university students, including those without accounts, use the Student Directory.',
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,

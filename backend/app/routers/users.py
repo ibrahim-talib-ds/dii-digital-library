@@ -8,7 +8,7 @@ from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import User, Borrowing, Notification, StudentRoster
+from app.models import User, Borrowing, Notification, Student
 from app.models.enums import UserRole, UserStatus, BorrowStatus, NotificationType
 from app.schemas import UserOut, UserUpdateIn, UserListOut, UserCreateIn
 from app.auth.deps import CurrentUser, StaffUser, AdminUser
@@ -86,51 +86,41 @@ def create_user(
         raise HTTPException(status.HTTP_409_CONFLICT, f"An account with this {field} already exists")
 
     limits = {UserRole.student: 3, UserRole.librarian: 5, UserRole.admin: 10}
+    student = None
+    if body.role == UserRole.student:
+        student = session.get(Student, student_number)
+        if student is None:
+            student = Student(
+                student_number=student_number, name=name, email=email,
+                department=body.department, course=body.course, year=body.year,
+            )
+            session.add(student)
+            session.flush()
+        elif student.email and student.email.lower() != email:
+            raise HTTPException(status.HTTP_409_CONFLICT, "Student directory email differs; update and verify the student record first")
+        elif not student.email:
+            student.email = email
+            session.add(student)
+            session.flush()
+
     user = User(
         student_number=student_number,
-        email=email,
-        name=name,
+        student_id=student.student_number if student else None,
+        email=student.email if student and student.email else email,
+        name=student.name if student else name,
         password_hash=hash_password(body.password),
         role=body.role,
         status=UserStatus.active,
-        department=body.department,
-        course=body.course,
-        year=body.year,
-        borrow_limit=limits[body.role],
+        department=student.department if student else body.department,
+        course=student.course if student else body.course,
+        year=student.year if student else body.year,
+        avatar_url=student.photo_url if student else None,
+        borrow_limit=student.borrow_limit if student else limits[body.role],
     )
     session.add(user)
     session.commit()
     session.refresh(user)
     return UserOut.model_validate(user)
-
-
-# ═══════════════════════════════════════════════════════════════
-# GET /users/student-roster — staff can view roster-only students too
-# ═══════════════════════════════════════════════════════════════
-@router.get("/student-roster")
-def list_student_roster(
-    session: Annotated[Session, Depends(get_session)],
-    _staff: StaffUser,
-):
-    roster_rows = session.exec(select(StudentRoster).order_by(StudentRoster.name)).all()
-    accounts = session.exec(
-        select(User).where(User.role == UserRole.student, User.deleted_at.is_(None))
-    ).all()
-    account_by_number = {u.student_number: u for u in accounts}
-    items = []
-    for row in roster_rows:
-        account = account_by_number.get(row.student_number)
-        items.append({
-            "student_number": row.student_number,
-            "name": row.name,
-            "email": row.email,
-            "department": row.department,
-            "course": row.course,
-            "year": row.year,
-            "has_account": account is not None,
-            "account_status": account.status.value if account else None,
-        })
-    return {"items": items, "total": len(items)}
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -170,8 +160,22 @@ def update_user(
     if not u or u.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
 
-    for k, v in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    for k, v in changes.items():
         setattr(u, k, v)
+
+    # Student identity is canonical in students; keep account profile edits in sync.
+    if u.role == UserRole.student and u.student_id:
+        student = session.get(Student, u.student_id)
+        if student:
+            for account_field, student_field in (
+                ("name", "name"), ("department", "department"),
+                ("year", "year"), ("avatar_url", "photo_url"),
+            ):
+                if account_field in changes:
+                    setattr(student, student_field, changes[account_field])
+            student.updated_at = datetime.now(timezone.utc)
+            session.add(student)
 
     u.updated_at = datetime.now(timezone.utc)
     session.add(u)

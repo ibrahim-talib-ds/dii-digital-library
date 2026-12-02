@@ -45,9 +45,9 @@ class AppSidebar extends StatelessWidget {
       DiiRoutes.receiveReturn,
     ),
     _NavItem('Manage Books', Icons.edit_note_rounded, DiiRoutes.manageBooks),
-    _NavItem('Students', Icons.people_rounded, DiiRoutes.students),
+    _NavItem('Student Directory', Icons.people_rounded, DiiRoutes.students),
     _NavItem(
-      'Account Directory',
+      'Login Accounts',
       Icons.manage_accounts_rounded,
       DiiRoutes.manageUsers,
     ),

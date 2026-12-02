@@ -47,7 +47,8 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
         .then((r) => r is Ok<List<Borrowing>> ? r : null);
   }
 
-  Future<User?> _fetchUser(String userId) async {
+  Future<User?> _fetchUser(String? userId) async {
+    if (userId == null) return null;
     if (_userCache.containsKey(userId)) return _userCache[userId];
     final res = await context.read<UsersRepository>().get(userId);
     if (res is Ok<User>) {
@@ -66,13 +67,17 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
         title: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: DiiColors.blue,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.assignment_turned_in_rounded,
-                  color: Colors.white, size: 22),
+              child: const Icon(
+                Icons.assignment_turned_in_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -94,16 +99,25 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                 style: TextStyle(fontSize: 14, height: 1.5),
               ),
               const SizedBox(height: 16),
-              _dialogInfoRow('Student', b.studentName ?? '—',
-                  Icons.person_outline_rounded),
+              _dialogInfoRow(
+                'Student',
+                b.studentName ?? '—',
+                Icons.person_outline_rounded,
+              ),
               const SizedBox(height: 6),
-              _dialogInfoRow('Book', b.bookTitle ?? '—',
-                  Icons.menu_book_rounded),
+              _dialogInfoRow(
+                'Book',
+                b.bookTitle ?? '—',
+                Icons.menu_book_rounded,
+              ),
               if (b.dueAt != null) ...[
                 const SizedBox(height: 6),
-                _dialogInfoRow('Due Date', _date(b.dueAt!),
-                    Icons.calendar_today_rounded,
-                    danger: b.isOverdue),
+                _dialogInfoRow(
+                  'Due Date',
+                  _date(b.dueAt!),
+                  Icons.calendar_today_rounded,
+                  danger: b.isOverdue,
+                ),
               ],
               if (b.isOverdue) ...[
                 const SizedBox(height: 14),
@@ -118,8 +132,11 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.warning_amber_rounded,
-                          color: DiiColors.danger, size: 20),
+                      const Icon(
+                        Icons.warning_amber_rounded,
+                        color: DiiColors.danger,
+                        size: 20,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
@@ -185,11 +202,15 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Row(
           children: [
-            const Icon(Icons.notifications_active_rounded,
-                color: DiiColors.blue),
+            const Icon(
+              Icons.notifications_active_rounded,
+              color: DiiColors.blue,
+            ),
             const SizedBox(width: 10),
-            Text('Send Reminder',
-                style: GoogleFonts.interTight(fontWeight: FontWeight.w900)),
+            Text(
+              'Send Reminder',
+              style: GoogleFonts.interTight(fontWeight: FontWeight.w900),
+            ),
           ],
         ),
         content: SizedBox(
@@ -219,11 +240,18 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
 
     if (send != true) return;
 
+    if (b.userId == null) {
+      _snack(
+        'No login account is linked. Contact the student directly.',
+        DiiColors.blue,
+      );
+      return;
+    }
     final res = await context.read<UsersRepository>().sendMessage(
-          b.userId,
-          title: 'Overdue: ${b.bookTitle}',
-          body: bodyCtl.text.trim(),
-        );
+      b.userId!,
+      title: 'Overdue: ${b.bookTitle}',
+      body: bodyCtl.text.trim(),
+    );
     if (!mounted) return;
     switch (res) {
       case Ok():
@@ -233,19 +261,27 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
     }
   }
 
-  Widget _dialogInfoRow(String label, String value, IconData icon,
-      {bool danger = false}) {
+  Widget _dialogInfoRow(
+    String label,
+    String value,
+    IconData icon, {
+    bool danger = false,
+  }) {
     return Row(
       children: [
-        Icon(icon,
-            size: 16,
-            color: danger ? DiiColors.danger : DiiColors.textSecondary),
+        Icon(
+          icon,
+          size: 16,
+          color: danger ? DiiColors.danger : DiiColors.textSecondary,
+        ),
         const SizedBox(width: 8),
-        Text('$label: ',
-            style: TextStyle(
-              color: danger ? DiiColors.danger : DiiColors.textSecondary,
-              fontSize: 13,
-            )),
+        Text(
+          '$label: ',
+          style: TextStyle(
+            color: danger ? DiiColors.danger : DiiColors.textSecondary,
+            fontSize: 13,
+          ),
+        ),
         Expanded(
           child: Text(
             value,
@@ -263,9 +299,8 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
@@ -318,23 +353,30 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Text('Home',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.blue,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Home',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.blue,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 14, color: DiiColors.textSecondary),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: DiiColors.textSecondary,
+                    ),
                   ),
-                  Text('Books Currently Out',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Books Currently Out',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -414,8 +456,7 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
           children: [
             // counter strip
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: DiiColors.blue.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
@@ -426,13 +467,17 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
               child: Row(
                 children: [
                   Container(
-                    width: 36, height: 36,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: DiiColors.blue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.assignment_return_rounded,
-                        color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.assignment_return_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -448,7 +493,9 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                   if (overdueCount > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: DiiColors.danger,
                         borderRadius: BorderRadius.circular(20),
@@ -456,8 +503,11 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.warning_amber_rounded,
-                              color: Colors.white, size: 14),
+                          const Icon(
+                            Icons.warning_amber_rounded,
+                            color: Colors.white,
+                            size: 14,
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             '$overdueCount overdue',
@@ -507,14 +557,14 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
         children: [
           // header strip
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 18, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: BoxDecoration(
               color: overdue
                   ? DiiColors.danger.withValues(alpha: 0.05)
                   : DiiColors.blue.withValues(alpha: 0.04),
               borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14)),
+                top: Radius.circular(14),
+              ),
               border: Border(
                 bottom: BorderSide(
                   color: overdue
@@ -547,7 +597,9 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: overdue ? DiiColors.danger : DiiColors.blue,
                     borderRadius: BorderRadius.circular(20),
@@ -607,18 +659,21 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('BORROWED BY',
-                style: GoogleFonts.inter(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.textSecondary,
-                  letterSpacing: 1.2,
-                )),
+            Text(
+              'BORROWED BY',
+              style: GoogleFonts.inter(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+                color: DiiColors.textSecondary,
+                letterSpacing: 1.2,
+              ),
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
                 Container(
-                  width: 46, height: 46,
+                  width: 46,
+                  height: 46,
                   decoration: const BoxDecoration(
                     color: DiiColors.blue,
                     shape: BoxShape.circle,
@@ -702,19 +757,22 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('BOOK TO RETURN',
-            style: GoogleFonts.inter(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textSecondary,
-              letterSpacing: 1.2,
-            )),
+        Text(
+          'BOOK TO RETURN',
+          style: GoogleFonts.inter(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textSecondary,
+            letterSpacing: 1.2,
+          ),
+        ),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 52, height: 76,
+              width: 52,
+              height: 76,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 color: DiiColors.blue.withValues(alpha: 0.08),
@@ -749,7 +807,9 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                   if (b.bookCode != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: DiiColors.blue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(4),
@@ -769,7 +829,9 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
                   if (b.dueAt != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 5),
+                        horizontal: 8,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: b.isOverdue
                             ? DiiColors.danger.withValues(alpha: 0.08)
@@ -810,28 +872,33 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
   }
 
   Widget _bookFallback() => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [DiiColors.blue, DiiColors.deep],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: const Icon(Icons.menu_book_rounded,
-            color: DiiColors.yellow, size: 24),
-      );
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [DiiColors.blue, DiiColors.deep],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+    ),
+    child: const Icon(
+      Icons.menu_book_rounded,
+      color: DiiColors.yellow,
+      size: 24,
+    ),
+  );
 
   Widget _actionsBlock(Borrowing b, bool busy) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('ACTIONS',
-            style: GoogleFonts.inter(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textSecondary,
-              letterSpacing: 1.2,
-            )),
+        Text(
+          'ACTIONS',
+          style: GoogleFonts.inter(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textSecondary,
+            letterSpacing: 1.2,
+          ),
+        ),
         const SizedBox(height: 10),
         SizedBox(
           height: 42,
@@ -839,9 +906,12 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
             onPressed: busy ? null : () => _markReturned(b),
             icon: busy
                 ? const SizedBox(
-                    width: 16, height: 16,
+                    width: 16,
+                    height: 16,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.check_rounded, size: 18),
             label: const Text('Mark Returned'),
@@ -867,8 +937,20 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
   }
 
   String _date(DateTime d) {
-    const months = ['Jan','Feb','Mar','Apr','May','Jun',
-                    'Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
@@ -886,50 +968,61 @@ class _ReceiveReturnPageState extends State<ReceiveReturnPage> {
   }
 
   Widget _empty() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 100, height: 100,
-              decoration: BoxDecoration(
-                color: DiiColors.blue.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.assignment_return_outlined,
-                  size: 50, color: DiiColors.blue.withValues(alpha: 0.4)),
-            ),
-            const SizedBox(height: 20),
-            Text('No books currently out',
-                style: GoogleFonts.interTight(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.blue,
-                )),
-            const SizedBox(height: 6),
-            const Text('All borrowed books have been returned',
-                style: TextStyle(color: DiiColors.textSecondary)),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            color: DiiColors.blue.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.assignment_return_outlined,
+            size: 50,
+            color: DiiColors.blue.withValues(alpha: 0.4),
+          ),
         ),
-      );
+        const SizedBox(height: 20),
+        Text(
+          'No books currently out',
+          style: GoogleFonts.interTight(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.blue,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'All borrowed books have been returned',
+          style: TextStyle(color: DiiColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 
   Widget _error() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 64, color: DiiColors.textDisabled),
-            const SizedBox(height: 12),
-            const Text('Could not load returns'),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => setState(_reload),
-              child: const Text('Retry'),
-            ),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.cloud_off_rounded,
+          size: 64,
+          color: DiiColors.textDisabled,
         ),
-      );
+        const SizedBox(height: 12),
+        const Text('Could not load returns'),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => setState(_reload),
+          child: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
 }

@@ -39,7 +39,8 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
         .then((r) => r is Ok<List<Borrowing>> ? r : null);
   }
 
-  Future<User?> _fetchUser(String userId) async {
+  Future<User?> _fetchUser(String? userId) async {
+    if (userId == null) return null;
     if (_userCache.containsKey(userId)) return _userCache[userId];
     final res = await context.read<UsersRepository>().get(userId);
     if (res is Ok<User>) {
@@ -80,12 +81,12 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
     final res = await repo.reject(b.id);
 
     // if reason given, send it as a message
-    if (reason.isNotEmpty && res is Ok) {
+    if (reason.isNotEmpty && res is Ok && b.userId != null) {
       await context.read<UsersRepository>().sendMessage(
-            b.userId,
-            title: 'Request declined',
-            body: 'Your request for "${b.bookTitle}" was declined. Reason: $reason',
-          );
+        b.userId!,
+        title: 'Request declined',
+        body: 'Your request for "${b.bookTitle}" was declined. Reason: $reason',
+      );
     }
 
     if (!mounted) return;
@@ -105,7 +106,8 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
   Future<void> _messageStudent(Borrowing b, String studentName) async {
     final titleCtl = TextEditingController(text: 'About your request');
     final bodyCtl = TextEditingController(
-        text: 'Regarding "${b.bookTitle}"...');
+      text: 'Regarding "${b.bookTitle}"...',
+    );
 
     final sent = await showDialog<bool>(
       context: context,
@@ -163,11 +165,18 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
 
     if (sent != true) return;
 
+    if (b.userId == null) {
+      _snack(
+        'No login account is linked. Contact the student directly.',
+        DiiColors.blue,
+      );
+      return;
+    }
     final res = await context.read<UsersRepository>().sendMessage(
-          b.userId,
-          title: titleCtl.text.trim(),
-          body: bodyCtl.text.trim(),
-        );
+      b.userId!,
+      title: titleCtl.text.trim(),
+      body: bodyCtl.text.trim(),
+    );
     if (!mounted) return;
     switch (res) {
       case Ok():
@@ -187,8 +196,10 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
           children: [
             const Icon(Icons.check_circle_rounded, color: DiiColors.blue),
             const SizedBox(width: 10),
-            Text('Approve Request',
-                style: GoogleFonts.interTight(fontWeight: FontWeight.w900)),
+            Text(
+              'Approve Request',
+              style: GoogleFonts.interTight(fontWeight: FontWeight.w900),
+            ),
           ],
         ),
         content: SizedBox(
@@ -197,11 +208,17 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _dialogInfoRow('Student', b.studentName ?? '—',
-                  Icons.person_outline_rounded),
+              _dialogInfoRow(
+                'Student',
+                b.studentName ?? '—',
+                Icons.person_outline_rounded,
+              ),
               const SizedBox(height: 6),
-              _dialogInfoRow('Book', b.bookTitle ?? '—',
-                  Icons.menu_book_rounded),
+              _dialogInfoRow(
+                'Book',
+                b.bookTitle ?? '—',
+                Icons.menu_book_rounded,
+              ),
               const SizedBox(height: 6),
               _dialogInfoRow('Code', b.bookCode ?? '—', Icons.tag_rounded),
               const SizedBox(height: 16),
@@ -256,8 +273,10 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
           children: [
             const Icon(Icons.cancel_rounded, color: DiiColors.danger),
             const SizedBox(width: 10),
-            Text('Reject Request',
-                style: GoogleFonts.interTight(fontWeight: FontWeight.w900)),
+            Text(
+              'Reject Request',
+              style: GoogleFonts.interTight(fontWeight: FontWeight.w900),
+            ),
           ],
         ),
         content: SizedBox(
@@ -266,11 +285,17 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _dialogInfoRow('Student', b.studentName ?? '—',
-                  Icons.person_outline_rounded),
+              _dialogInfoRow(
+                'Student',
+                b.studentName ?? '—',
+                Icons.person_outline_rounded,
+              ),
               const SizedBox(height: 6),
-              _dialogInfoRow('Book', b.bookTitle ?? '—',
-                  Icons.menu_book_rounded),
+              _dialogInfoRow(
+                'Book',
+                b.bookTitle ?? '—',
+                Icons.menu_book_rounded,
+              ),
               const SizedBox(height: 16),
               TextField(
                 controller: ctl,
@@ -305,11 +330,10 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
       children: [
         Icon(icon, size: 16, color: DiiColors.textSecondary),
         const SizedBox(width: 8),
-        Text('$label: ',
-            style: const TextStyle(
-              color: DiiColors.textSecondary,
-              fontSize: 13,
-            )),
+        Text(
+          '$label: ',
+          style: const TextStyle(color: DiiColors.textSecondary, fontSize: 13),
+        ),
         Expanded(
           child: Text(
             value,
@@ -327,9 +351,8 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
@@ -382,24 +405,31 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
                 children: [
                   InkWell(
                     onTap: () => Navigator.of(context).pop(),
-                    child: Text('Home',
-                        style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: DiiColors.blue,
-                          fontWeight: FontWeight.w600,
-                        )),
+                    child: Text(
+                      'Home',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: DiiColors.blue,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 14, color: DiiColors.textSecondary),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: DiiColors.textSecondary,
+                    ),
                   ),
-                  Text('Pending Requests',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Pending Requests',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -433,8 +463,7 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
           children: [
             // counter strip
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: DiiColors.yellow.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
@@ -445,13 +474,17 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
               child: Row(
                 children: [
                   Container(
-                    width: 36, height: 36,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: DiiColors.yellow,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.inbox_rounded,
-                        color: DiiColors.blue, size: 20),
+                    child: const Icon(
+                      Icons.inbox_rounded,
+                      color: DiiColors.blue,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -493,20 +526,19 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
         children: [
           // ── header strip ──
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 18, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
             decoration: BoxDecoration(
               color: DiiColors.blue.withValues(alpha: 0.04),
               borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14)),
-              border: Border(
-                bottom: BorderSide(color: DiiColors.border),
+                top: Radius.circular(14),
               ),
+              border: Border(bottom: BorderSide(color: DiiColors.border)),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 8, height: 8,
+                  width: 8,
+                  height: 8,
                   decoration: const BoxDecoration(
                     color: DiiColors.yellow,
                     shape: BoxShape.circle,
@@ -525,7 +557,9 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
                 const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 4),
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: DiiColors.yellow,
                     borderRadius: BorderRadius.circular(20),
@@ -589,18 +623,21 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('REQUESTED BY',
-                style: GoogleFonts.inter(
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.textSecondary,
-                  letterSpacing: 1.2,
-                )),
+            Text(
+              'REQUESTED BY',
+              style: GoogleFonts.inter(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+                color: DiiColors.textSecondary,
+                letterSpacing: 1.2,
+              ),
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
                 Container(
-                  width: 46, height: 46,
+                  width: 46,
+                  height: 46,
                   decoration: const BoxDecoration(
                     color: DiiColors.blue,
                     shape: BoxShape.circle,
@@ -694,20 +731,23 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('BOOK REQUESTED',
-            style: GoogleFonts.inter(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textSecondary,
-              letterSpacing: 1.2,
-            )),
+        Text(
+          'BOOK REQUESTED',
+          style: GoogleFonts.inter(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textSecondary,
+            letterSpacing: 1.2,
+          ),
+        ),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // small cover
             Container(
-              width: 52, height: 76,
+              width: 52,
+              height: 76,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(8),
                 color: DiiColors.blue.withValues(alpha: 0.08),
@@ -742,7 +782,9 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
                   if (b.bookCode != null)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 2),
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: DiiColors.blue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(4),
@@ -780,29 +822,34 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
   }
 
   Widget _bookFallback() => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [DiiColors.blue, DiiColors.deep],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: const Icon(Icons.menu_book_rounded,
-            color: DiiColors.yellow, size: 24),
-      );
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [DiiColors.blue, DiiColors.deep],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+    ),
+    child: const Icon(
+      Icons.menu_book_rounded,
+      color: DiiColors.yellow,
+      size: 24,
+    ),
+  );
 
   // ─── actions block ───
   Widget _actionsBlock(Borrowing b, bool busy) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('ACTIONS',
-            style: GoogleFonts.inter(
-              fontSize: 9.5,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textSecondary,
-              letterSpacing: 1.2,
-            )),
+        Text(
+          'ACTIONS',
+          style: GoogleFonts.inter(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textSecondary,
+            letterSpacing: 1.2,
+          ),
+        ),
         const SizedBox(height: 10),
         SizedBox(
           height: 42,
@@ -810,9 +857,12 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
             onPressed: busy ? null : () => _approve(b),
             icon: busy
                 ? const SizedBox(
-                    width: 16, height: 16,
+                    width: 16,
+                    height: 16,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.check_rounded, size: 18),
             label: const Text('Approve'),
@@ -840,9 +890,7 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
                 : () => _messageStudent(b, b.studentName ?? 'student'),
             icon: const Icon(Icons.message_rounded, size: 16),
             label: const Text('Message'),
-            style: TextButton.styleFrom(
-              foregroundColor: DiiColors.blue,
-            ),
+            style: TextButton.styleFrom(foregroundColor: DiiColors.blue),
           ),
         ),
       ],
@@ -850,8 +898,20 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
   }
 
   String _date(DateTime d) {
-    const months = ['Jan','Feb','Mar','Apr','May','Jun',
-                    'Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${d.day} ${months[d.month - 1]} ${d.year}';
   }
 
@@ -863,50 +923,61 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
   }
 
   Widget _empty() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 100, height: 100,
-              decoration: BoxDecoration(
-                color: DiiColors.blue.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.inbox_outlined,
-                  size: 50, color: DiiColors.blue.withValues(alpha: 0.4)),
-            ),
-            const SizedBox(height: 20),
-            Text('No pending requests',
-                style: GoogleFonts.interTight(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.blue,
-                )),
-            const SizedBox(height: 6),
-            const Text('All requests have been handled',
-                style: TextStyle(color: DiiColors.textSecondary)),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            color: DiiColors.blue.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.inbox_outlined,
+            size: 50,
+            color: DiiColors.blue.withValues(alpha: 0.4),
+          ),
         ),
-      );
+        const SizedBox(height: 20),
+        Text(
+          'No pending requests',
+          style: GoogleFonts.interTight(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.blue,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'All requests have been handled',
+          style: TextStyle(color: DiiColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 
   Widget _error() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 64, color: DiiColors.textDisabled),
-            const SizedBox(height: 12),
-            const Text('Could not load requests'),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => setState(_reload),
-              child: const Text('Retry'),
-            ),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.cloud_off_rounded,
+          size: 64,
+          color: DiiColors.textDisabled,
         ),
-      );
+        const SizedBox(height: 12),
+        const Text('Could not load requests'),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => setState(_reload),
+          child: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
 }

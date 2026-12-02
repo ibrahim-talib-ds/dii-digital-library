@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.config import settings
-from app.models import User, RefreshToken, StudentRoster
+from app.models import User, RefreshToken, Student
 from app.models.enums import UserRole, UserStatus
 from app.schemas import SignupIn, LoginIn, TokenOut, UserOut
 from app.schemas.auth import RefreshIn, LogoutIn
@@ -57,7 +57,7 @@ def lookup_roster(
     student_number: str,
     session: Annotated[Session, Depends(get_session)],
 ):
-    row = session.get(StudentRoster, student_number)
+    row = session.get(Student, student_number)
     if not row:
         raise HTTPException(
             status.HTTP_404_NOT_FOUND,
@@ -77,6 +77,7 @@ def lookup_roster(
         "course": row.course,
         "year": row.year,
         "photo_url": row.photo_url,
+        "study_status": row.study_status,
         "has_account": exists is not None,
     }
 
@@ -89,8 +90,8 @@ def signup(
     body: SignupIn,
     session: Annotated[Session, Depends(get_session)],
 ):
-    roster = session.get(StudentRoster, body.student_number)
-    if not roster:
+    student = session.get(Student, body.student_number)
+    if not student:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "Student number not registered. Ask the librarian.",
@@ -102,17 +103,27 @@ def signup(
     if existing:
         raise HTTPException(status.HTTP_409_CONFLICT, "Account already exists")
 
+    if student.study_status not in ("active", "short_term"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Student is not currently eligible to create a library account")
+    if student.study_status == "short_term":
+        today = datetime.now(timezone.utc).date()
+        if not student.enrollment_start or not student.enrollment_end or not (student.enrollment_start <= today <= student.enrollment_end):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Student enrolment period is not active")
+    if not student.email:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Add a verified university email to the student record before account registration")
+
     user = User(
-        student_number=roster.student_number,
-        email=roster.email,
-        name=roster.name,
+        student_number=student.student_number,
+        student_id=student.student_number,
+        email=student.email,
+        name=student.name,
         password_hash=hash_password(body.password),
         role=UserRole.student,
         status=UserStatus.active,
-        department=roster.department,
-        course=roster.course,
-        avatar_url=roster.photo_url,
-        year=roster.year,
+        department=student.department,
+        course=student.course,
+        avatar_url=student.photo_url,
+        year=student.year,
         borrow_limit=DEFAULT_LIMITS[UserRole.student],
     )
     session.add(user)

@@ -6,11 +6,11 @@ from app.models.notification import Notification
 from app.models.setting import Setting
 from app.models.audit_log import AuditLog
 from app.models.refresh_token import RefreshToken
-from app.models.student_roster import StudentRoster
+from app.models.student import Student
 from app.models.saved_book import SavedBook
 from app.models.conversation import Message
 
 __all__ = [
     "User", "Category", "Book", "Borrowing", "Notification",
-    "Setting", "AuditLog", "RefreshToken", "StudentRoster", "SavedBook", "Message",
+    "Setting", "AuditLog", "RefreshToken", "Student", "SavedBook", "Message",
 ]

@@ -23,12 +23,15 @@ class BorrowingsRepository {
     String? notes,
   }) async {
     try {
-      final data = await _client.post('/borrowings/issue', body: {
-        'student_number': studentNumber,
-        'book_code': bookCode,
-        'days': days,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-      });
+      final data = await _client.post(
+        '/borrowings/issue',
+        body: {
+          'student_number': studentNumber,
+          'book_code': bookCode,
+          'days': days,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
       return Ok(Borrowing.fromJson(data as Map<String, dynamic>));
     } on ApiException catch (e) {
       return Err(e);
@@ -45,10 +48,31 @@ class BorrowingsRepository {
     String? notes,
   }) async {
     try {
-      final data = await _client.post('/borrowings', body: {
-        'book_id': bookId,
-        if (notes != null && notes.isNotEmpty) 'notes': notes,
-      });
+      final data = await _client.post(
+        '/borrowings',
+        body: {
+          'book_id': bookId,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+      return Ok(Borrowing.fromJson(data as Map<String, dynamic>));
+    } on ApiException catch (e) {
+      return Err(e);
+    } catch (e) {
+      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
+    }
+  }
+
+  /// Staff: records an online-book request for a verified student without requiring a login account.
+  Future<Result<Borrowing>> requestForStudent({
+    required String studentNumber,
+    required String bookId,
+  }) async {
+    try {
+      final data = await _client.post(
+        '/borrowings/request-for-student',
+        body: {'student_number': studentNumber, 'book_id': bookId},
+      );
       return Ok(Borrowing.fromJson(data as Map<String, dynamic>));
     } on ApiException catch (e) {
       return Err(e);
@@ -75,9 +99,10 @@ class BorrowingsRepository {
   /// Staff: list with filters.
   Future<Result<List<Borrowing>>> listForStaff({String? status}) async {
     try {
-      final data = await _client.get('/borrowings', query: {
-        if (status != null) 'status': status,
-      });
+      final data = await _client.get(
+        '/borrowings',
+        query: {if (status != null) 'status': status},
+      );
       final items = ((data as Map<String, dynamic>)['items'] as List<dynamic>)
           .map((e) => Borrowing.fromJson(e as Map<String, dynamic>))
           .toList();

@@ -12,17 +12,18 @@ class Borrowing(SQLModel, table=True):
     __tablename__ = "borrowings"
     __table_args__ = (
         Index(
-            "uq_borrowings_pending_user_book", "user_id", "book_id",
+            "uq_borrowings_pending_student_book", "student_id", "book_id",
             unique=True, postgresql_where=text("status = 'pending'"),
         ),
         Index(
-            "uq_borrowings_loan_user_book", "user_id", "book_id",
+            "uq_borrowings_loan_student_book", "student_id", "book_id",
             unique=True, postgresql_where=text("status IN ('approved', 'overdue')"),
         ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_id: uuid.UUID = Field(foreign_key="users.id", index=True)
+    user_id: Optional[uuid.UUID] = Field(default=None, foreign_key="users.id", index=True)
+    student_id: str = Field(foreign_key="students.student_number", index=True)
     book_id: uuid.UUID = Field(foreign_key="books.id", index=True)
     status: BorrowStatus = Field(
         default=BorrowStatus.pending,

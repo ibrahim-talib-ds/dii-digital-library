@@ -38,9 +38,9 @@ class AppTopNav extends StatelessWidget {
       Icons.assignment_return_rounded,
     ),
     _NavLink('Manage Books', DiiRoutes.manageBooks, Icons.edit_note_rounded),
-    _NavLink('Students', DiiRoutes.students, Icons.people_alt_rounded),
+    _NavLink('Student Directory', DiiRoutes.students, Icons.people_alt_rounded),
     _NavLink(
-      'Account Directory',
+      'Login Accounts',
       DiiRoutes.manageUsers,
       Icons.manage_accounts_rounded,
     ),

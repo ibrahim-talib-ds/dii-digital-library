@@ -19,7 +19,7 @@ class AppBottomNav extends StatelessWidget {
     final items = isAdmin
         ? <_Tab>[
             _Tab('Home', Icons.home_rounded, DiiRoutes.home),
-            _Tab('Students', Icons.people_alt_rounded, DiiRoutes.students),
+            _Tab('Student Directory', Icons.people_alt_rounded, DiiRoutes.students),
             _Tab('History', Icons.history_rounded, DiiRoutes.history),
             _Tab('Reports', Icons.bar_chart_rounded, DiiRoutes.reports),
             _Tab('Profile', Icons.person_rounded, DiiRoutes.profile),
@@ -27,7 +27,7 @@ class AppBottomNav extends StatelessWidget {
         : isStaff
             ? <_Tab>[
                 _Tab('Home', Icons.home_rounded, DiiRoutes.home),
-                _Tab('Students', Icons.people_alt_rounded, DiiRoutes.students),
+                _Tab('Student Directory', Icons.people_alt_rounded, DiiRoutes.students),
                 _Tab('Issue', Icons.add_circle_outline_rounded, '/issue-book'),
                 _Tab('History', Icons.history_rounded, DiiRoutes.history),
                 _Tab('Profile', Icons.person_rounded, DiiRoutes.profile),

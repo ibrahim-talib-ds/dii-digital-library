@@ -47,7 +47,7 @@ class ReportSummary {
 
 class OverdueRow {
   final String borrowingId;
-  final String userId;
+  final String? userId;
   final String studentName;
   final String studentNumber;
   final String bookTitle;
@@ -56,7 +56,7 @@ class OverdueRow {
 
   const OverdueRow({
     required this.borrowingId,
-    required this.userId,
+    this.userId,
     required this.studentName,
     required this.studentNumber,
     required this.bookTitle,
@@ -66,7 +66,7 @@ class OverdueRow {
 
   factory OverdueRow.fromJson(Map<String, dynamic> j) => OverdueRow(
     borrowingId: j['borrowing_id'] as String,
-    userId: j['user_id'] as String,
+    userId: j['user_id'] as String?,
     studentName: j['student_name'] as String? ?? '',
     studentNumber: j['student_number'] as String? ?? '',
     bookTitle: j['book_title'] as String? ?? '',
