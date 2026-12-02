@@ -1,4 +1,5 @@
 import uuid
+import hmac
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlmodel import Session, select
 
 from app.database import get_session
+from app.config import settings
 from app.models import User, RefreshToken, StudentRoster
 from app.models.enums import UserRole, UserStatus
 from app.schemas import SignupIn, LoginIn, TokenOut, UserOut
@@ -72,7 +74,9 @@ def lookup_roster(
         "name": row.name,
         "email": row.email,
         "department": row.department,
+        "course": row.course,
         "year": row.year,
+        "photo_url": row.photo_url,
         "has_account": exists is not None,
     }
 
@@ -106,6 +110,8 @@ def signup(
         role=UserRole.student,
         status=UserStatus.active,
         department=roster.department,
+        course=roster.course,
+        avatar_url=roster.photo_url,
         year=roster.year,
         borrow_limit=DEFAULT_LIMITS[UserRole.student],
     )
@@ -125,6 +131,7 @@ class LibrarianSignupIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     password: str = Field(min_length=8, max_length=72)
     department: str | None = None
+    invite_code: str = Field(min_length=1, max_length=128)
 
 
 @router.post("/librarian-signup", response_model=TokenOut, status_code=201)
@@ -132,6 +139,12 @@ def librarian_signup(
     body: LibrarianSignupIn,
     session: Annotated[Session, Depends(get_session)],
 ):
+    configured_code = settings.librarian_signup_code
+    if not configured_code:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Staff registration is disabled. Contact an administrator.")
+    if not hmac.compare_digest(body.invite_code, configured_code):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Invalid staff invitation code")
+
     email = f"{body.staff_number}@dii.tj"
 
     existing = session.exec(

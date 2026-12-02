@@ -88,8 +88,10 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     switch (res) {
       case Ok():
         setState(() => _saved = !_saved);
-        _snack(_saved ? 'Saved to your list' : 'Removed from saved',
-            DiiColors.blue);
+        _snack(
+          _saved ? 'Saved to your list' : 'Removed from saved',
+          DiiColors.blue,
+        );
       case Err(:final error):
         _snack(error.toString(), DiiColors.danger);
     }
@@ -134,17 +136,22 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         title: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: DiiColors.yellow,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.hourglass_top_rounded,
-                  color: DiiColors.blue),
+              child: const Icon(
+                Icons.hourglass_top_rounded,
+                color: DiiColors.blue,
+              ),
             ),
             const SizedBox(width: 12),
-            Text('Request Sent',
-                style: GoogleFonts.interTight(fontWeight: FontWeight.w900)),
+            Text(
+              'Request Sent',
+              style: GoogleFonts.interTight(fontWeight: FontWeight.w900),
+            ),
           ],
         ),
         content: Text(
@@ -173,11 +180,9 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
-
 
   void _openReader() {
     final book = _book;
@@ -189,10 +194,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     }
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => BookReaderPage(
-          title: book.title,
-          pdfUrl: url,
-        ),
+        builder: (_) => BookReaderPage(title: book.title, pdfUrl: url),
       ),
     );
   }
@@ -214,8 +216,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline_rounded,
-                    size: 64, color: DiiColors.danger),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 64,
+                  color: DiiColors.danger,
+                ),
                 const SizedBox(height: 12),
                 Text(_error ?? 'Book not found'),
                 const SizedBox(height: 20),
@@ -266,31 +271,41 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       children: [
         InkWell(
           onTap: () => context.go(DiiRoutes.home),
-          child: Text('Home',
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                color: DiiColors.blue,
-                fontWeight: FontWeight.w600,
-              )),
+          child: Text(
+            'Home',
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              color: DiiColors.blue,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 6),
-          child: Icon(Icons.chevron_right_rounded,
-              size: 14, color: DiiColors.textSecondary),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 14,
+            color: DiiColors.textSecondary,
+          ),
         ),
         InkWell(
           onTap: () => context.go(DiiRoutes.browse),
-          child: Text('Browse',
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                color: DiiColors.blue,
-                fontWeight: FontWeight.w600,
-              )),
+          child: Text(
+            'Browse',
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              color: DiiColors.blue,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 6),
-          child: Icon(Icons.chevron_right_rounded,
-              size: 14, color: DiiColors.textSecondary),
+          child: Icon(
+            Icons.chevron_right_rounded,
+            size: 14,
+            color: DiiColors.textSecondary,
+          ),
         ),
         Expanded(
           child: Text(
@@ -316,10 +331,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // ─── cover ───
-        SizedBox(
-          width: isTablet ? 240 : 300,
-          child: _coverCard(book),
-        ),
+        SizedBox(width: isTablet ? 240 : 300, child: _coverCard(book)),
         const SizedBox(width: 24),
 
         // ─── info ───
@@ -327,10 +339,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         const SizedBox(width: 24),
 
         // ─── request card ───
-        SizedBox(
-          width: isTablet ? 280 : 340,
-          child: _requestCard(book),
-        ),
+        SizedBox(width: isTablet ? 280 : 340, child: _requestCard(book)),
       ],
     );
   }
@@ -342,9 +351,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: SizedBox(width: 200, child: _coverCard(book)),
-        ),
+        Center(child: SizedBox(width: 200, child: _coverCard(book))),
         const SizedBox(height: 20),
         _infoCard(book),
         const SizedBox(height: 20),
@@ -402,8 +409,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.inventory_2_outlined,
-                  size: 14, color: DiiColors.blue),
+              const Icon(
+                Icons.inventory_2_outlined,
+                size: 14,
+                color: DiiColors.blue,
+              ),
               const SizedBox(width: 6),
               Text(
                 'PHYSICAL COPIES',
@@ -432,7 +442,8 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
               child: Row(
                 children: [
                   Container(
-                    width: 6, height: 6,
+                    width: 6,
+                    height: 6,
                     decoration: BoxDecoration(
                       color: (copy['status'] ?? '') == 'available'
                           ? DiiColors.blue
@@ -453,8 +464,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                     ),
                   ),
                   Text(
-                    ((copy['status'] as String?) ?? 'available')
-                        .toUpperCase(),
+                    ((copy['status'] as String?) ?? 'available').toUpperCase(),
                     style: GoogleFonts.inter(
                       fontSize: 8.5,
                       fontWeight: FontWeight.w900,
@@ -486,8 +496,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Icon(Icons.menu_book_rounded,
-              color: DiiColors.yellow, size: 32),
+          const Icon(
+            Icons.menu_book_rounded,
+            color: DiiColors.yellow,
+            size: 32,
+          ),
           Text(
             book.title,
             style: GoogleFonts.interTight(
@@ -560,24 +573,36 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // category pill
-          if (book.categoryName != null)
-            Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: DiiColors.yellow,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                book.categoryName!.toUpperCase(),
-                style: GoogleFonts.inter(
-                  color: DiiColors.blue,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
-                ),
-              ),
+          // All assigned courses / programmes
+          if (book.categoryNames.isNotEmpty || book.categoryName != null)
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                for (final name
+                    in (book.categoryNames.isNotEmpty
+                        ? book.categoryNames
+                        : [book.categoryName!]))
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: DiiColors.yellow,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      name.toUpperCase(),
+                      style: GoogleFonts.inter(
+                        color: DiiColors.blue,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           const SizedBox(height: 16),
           Text(
@@ -593,8 +618,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(Icons.person_outline_rounded,
-                  size: 18, color: DiiColors.textSecondary),
+              const Icon(
+                Icons.person_outline_rounded,
+                size: 18,
+                color: DiiColors.textSecondary,
+              ),
               const SizedBox(width: 6),
               Text(
                 book.author,
@@ -618,11 +646,13 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
               if (book.isbn != null)
                 _metaTile(Icons.qr_code_rounded, 'ISBN', book.isbn!),
               if (book.pages != null)
-                _metaTile(Icons.description_outlined, 'Pages',
-                    '${book.pages}'),
+                _metaTile(Icons.description_outlined, 'Pages', '${book.pages}'),
               if (book.language != null)
-                _metaTile(Icons.language_rounded, 'Language',
-                    book.language!.toUpperCase()),
+                _metaTile(
+                  Icons.language_rounded,
+                  'Language',
+                  book.language!.toUpperCase(),
+                ),
             ],
           ),
 
@@ -632,19 +662,22 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
             Row(
               children: [
                 Container(
-                  width: 4, height: 20,
+                  width: 4,
+                  height: 20,
                   decoration: BoxDecoration(
                     color: DiiColors.yellow,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
                 const SizedBox(width: 10),
-                Text('Description',
-                    style: GoogleFonts.interTight(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: DiiColors.textPrimary,
-                    )),
+                Text(
+                  'Description',
+                  style: GoogleFonts.interTight(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: DiiColors.textPrimary,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -709,8 +742,7 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
     final auth = context.watch<AuthState>();
     final user = auth.user;
     final isStaff = user?.isStaff ?? false;
-    final disabled =
-        _requesting || _alreadyRequested || book.isOut || isStaff;
+    final disabled = _requesting || _alreadyRequested || book.isOut || isStaff;
 
     String buttonLabel;
     if (isStaff) {
@@ -735,20 +767,19 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
         children: [
           // header
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 18, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
               color: DiiColors.blue.withValues(alpha: 0.04),
               borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(14)),
-              border: Border(
-                bottom: BorderSide(color: DiiColors.border),
+                top: Radius.circular(14),
               ),
+              border: Border(bottom: BorderSide(color: DiiColors.border)),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 4, height: 20,
+                  width: 4,
+                  height: 20,
                   decoration: BoxDecoration(
                     color: DiiColors.yellow,
                     borderRadius: BorderRadius.circular(2),
@@ -773,13 +804,15 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
               children: [
                 // student info (read-only)
                 if (user != null && !isStaff) ...[
-                  Text('YOUR DETAILS',
-                      style: GoogleFonts.inter(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  Text(
+                    'YOUR DETAILS',
+                    style: GoogleFonts.inter(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -795,8 +828,10 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                         if (user.department != null)
                           _infoLine(Icons.school_outlined, user.department!),
                         if (user.year != null)
-                          _infoLine(Icons.timeline_rounded,
-                              'Year ${user.year}'),
+                          _infoLine(
+                            Icons.timeline_rounded,
+                            'Year ${user.year}',
+                          ),
                       ],
                     ),
                   ),
@@ -804,13 +839,15 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                 ],
 
                 // notes
-                Text('NOTES FOR LIBRARIAN (optional)',
-                    style: GoogleFonts.inter(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                      color: DiiColors.textSecondary,
-                      letterSpacing: 1.2,
-                    )),
+                Text(
+                  'NOTES FOR LIBRARIAN (optional)',
+                  style: GoogleFonts.inter(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: DiiColors.textSecondary,
+                    letterSpacing: 1.2,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _notesCtrl,
@@ -830,9 +867,12 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                     onPressed: _savingToggle ? null : _toggleSave,
                     icon: _savingToggle
                         ? const SizedBox(
-                            width: 16, height: 16,
+                            width: 16,
+                            height: 16,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2.5, color: DiiColors.blue),
+                              strokeWidth: 2.5,
+                              color: DiiColors.blue,
+                            ),
                           )
                         : Icon(
                             _saved
@@ -846,18 +886,15 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                     label: Text(
                       _saved ? 'Saved' : 'Save for Later',
                       style: TextStyle(
-                        color: _saved
-                            ? DiiColors.blue
-                            : DiiColors.textPrimary,
+                        color: _saved ? DiiColors.blue : DiiColors.textPrimary,
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor:
-                          _saved ? DiiColors.yellow.withValues(alpha: 0.15) : null,
+                      backgroundColor: _saved
+                          ? DiiColors.yellow.withValues(alpha: 0.15)
+                          : null,
                       side: BorderSide(
-                        color: _saved
-                            ? DiiColors.yellow
-                            : DiiColors.border,
+                        color: _saved ? DiiColors.yellow : DiiColors.border,
                         width: 1.4,
                       ),
                     ),
@@ -876,7 +913,9 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: DiiColors.blue,
                         side: const BorderSide(
-                            color: DiiColors.blue, width: 1.4),
+                          color: DiiColors.blue,
+                          width: 1.4,
+                        ),
                       ),
                     ),
                   ),
@@ -890,16 +929,19 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                     onPressed: disabled ? null : _requestBook,
                     icon: _requesting
                         ? const SizedBox(
-                            width: 18, height: 18,
+                            width: 18,
+                            height: 18,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2.5, color: Colors.white),
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
                           )
                         : Icon(
                             _alreadyRequested
                                 ? Icons.check_rounded
                                 : book.isOut
-                                    ? Icons.block_rounded
-                                    : Icons.bookmark_add_outlined,
+                                ? Icons.block_rounded
+                                : Icons.bookmark_add_outlined,
                             size: 20,
                           ),
                     label: Text(buttonLabel),
@@ -920,8 +962,11 @@ class _BookDetailsPageState extends State<BookDetailsPage> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.info_outline_rounded,
-                          color: DiiColors.blue, size: 16),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        color: DiiColors.blue,
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

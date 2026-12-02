@@ -23,6 +23,9 @@ class DiiApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: DiiTheme.light(),
       routerConfig: router,
+      // Allow users to select and copy visible text throughout the website.
+      builder: (context, child) =>
+          SelectionArea(child: child ?? const SizedBox.shrink()),
     );
   }
 }

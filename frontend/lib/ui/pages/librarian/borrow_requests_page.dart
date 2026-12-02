@@ -341,7 +341,8 @@ class _BorrowRequestsPageState extends State<BorrowRequestsPage> {
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isPhone ? 14 : 24),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
               child: Column(

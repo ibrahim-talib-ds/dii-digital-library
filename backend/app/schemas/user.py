@@ -15,6 +15,7 @@ class UserOut(BaseModel):
     role: UserRole
     status: UserStatus
     department: Optional[str] = None
+    course: Optional[str] = None
     year: Optional[int] = None
     phone: Optional[str] = None
     avatar_url: Optional[str] = None
@@ -38,3 +39,14 @@ class UserListOut(BaseModel):
     total: int
     page: int
     size: int
+
+
+class UserCreateIn(BaseModel):
+    student_number: str = Field(min_length=4, max_length=20)
+    email: EmailStr
+    name: str = Field(min_length=2, max_length=120)
+    password: str = Field(min_length=8, max_length=72)
+    role: UserRole
+    department: Optional[str] = Field(default=None, max_length=120)
+    course: Optional[str] = Field(default=None, max_length=160)
+    year: Optional[int] = Field(default=None, ge=1, le=6)

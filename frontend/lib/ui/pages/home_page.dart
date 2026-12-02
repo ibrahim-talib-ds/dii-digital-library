@@ -16,7 +16,6 @@ import '../../data/repositories/categories_repository.dart';
 import '../../data/repositories/reports_repository.dart';
 import '../../state/auth_state.dart';
 import '../components/book_card.dart';
-import '../components/notification_bell.dart';
 import '../layout/responsive_shell.dart';
 
 class HomePage extends StatefulWidget {
@@ -40,9 +39,7 @@ class _HomePageState extends State<HomePage> {
     final auth = context.watch<AuthState>();
     final user = auth.user;
     if (user == null) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final isPhone = DiiBreakpoints.isPhone(context);
@@ -64,7 +61,8 @@ class _HomePageState extends State<HomePage> {
   Widget _wideLayout(BuildContext context, String name, bool isTablet) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Center(
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1400),
           child: Row(
@@ -80,22 +78,15 @@ class _HomePageState extends State<HomePage> {
                     _statsStrip(),
                     const SizedBox(height: 32),
                     _bookSections(),
+                    if (isTablet) ...[const SizedBox(height: 24), _sidebar()],
                   ],
                 ),
               ),
-              // ─── SIDEBAR ───
+              // The secondary discovery rail sits below the feed on tablets;
+              // this keeps book cards readable at portrait and landscape widths.
               if (!isTablet) ...[
                 const SizedBox(width: 24),
-                SizedBox(
-                  width: 300,
-                  child: _sidebar(),
-                ),
-              ] else ...[
-                const SizedBox(width: 20),
-                SizedBox(
-                  width: 240,
-                  child: _sidebar(),
-                ),
+                SizedBox(width: 300, child: _sidebar()),
               ],
             ],
           ),
@@ -110,62 +101,6 @@ class _HomePageState extends State<HomePage> {
   Widget _phoneLayout(BuildContext context, String name) {
     return Column(
       children: [
-        // ─── mobile top bar with brand + notification bell ───
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: const BoxDecoration(
-            color: DiiColors.blue,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x22000000),
-                blurRadius: 8,
-                offset: Offset(0, 3),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Row(
-              children: [
-                Container(
-                  width: 32, height: 32,
-                  decoration: BoxDecoration(
-                    color: DiiColors.yellow,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: const Icon(Icons.menu_book_rounded,
-                      color: DiiColors.blue, size: 18),
-                ),
-                const SizedBox(width: 10),
-                RichText(
-                  text: TextSpan(children: [
-                    TextSpan(
-                      text: 'DII ',
-                      style: GoogleFonts.interTight(
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        fontSize: 16,
-                      ),
-                    ),
-                    TextSpan(
-                      text: 'Library',
-                      style: GoogleFonts.interTight(
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.yellow,
-                        fontSize: 16,
-                      ),
-                    ),
-                  ]),
-                ),
-                const Spacer(),
-                const NotificationBell(
-                  iconColor: Colors.white,
-                  iconSize: 22,
-                ),
-              ],
-            ),
-          ),
-        ),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -173,9 +108,9 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _topBanner(name, compact: true),
-          const SizedBox(height: 18),
-          _statsStrip(compact: true),
-          const SizedBox(height: 24),
+                const SizedBox(height: 18),
+                _statsStrip(compact: true),
+                const SizedBox(height: 24),
                 _bookSections(),
                 const SizedBox(height: 40),
               ],
@@ -218,7 +153,9 @@ class _HomePageState extends State<HomePage> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: DiiColors.yellow,
                   borderRadius: BorderRadius.circular(6),
@@ -234,9 +171,11 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const Spacer(),
-              Icon(Icons.auto_stories_rounded,
-                  color: Colors.white.withValues(alpha: 0.3),
-                  size: compact ? 28 : 40),
+              Icon(
+                Icons.auto_stories_rounded,
+                color: Colors.white.withValues(alpha: 0.3),
+                size: compact ? 28 : 40,
+              ),
             ],
           ),
           const SizedBox(height: 14),
@@ -285,8 +224,11 @@ class _HomePageState extends State<HomePage> {
                   color: DiiColors.textDisabled,
                   fontSize: 13.5,
                 ),
-                prefixIcon: const Icon(Icons.search_rounded,
-                    color: DiiColors.blue, size: 22),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: DiiColors.blue,
+                  size: 22,
+                ),
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
@@ -317,19 +259,33 @@ class _HomePageState extends State<HomePage> {
 
         final items = [
           _Stat('Books', '$books', Icons.menu_book_rounded, DiiColors.blue),
-          _Stat('Available', '$available', Icons.check_circle_rounded, DiiColors.yellow),
+          _Stat(
+            'Available',
+            '$available',
+            Icons.check_circle_rounded,
+            DiiColors.yellow,
+          ),
           _Stat('Active', '$active', Icons.book_rounded, DiiColors.blue),
-          _Stat('Overdue', '$overdue', Icons.warning_amber_rounded, DiiColors.yellow),
+          _Stat(
+            'Overdue',
+            '$overdue',
+            Icons.warning_amber_rounded,
+            DiiColors.yellow,
+          ),
         ];
 
         return Wrap(
           spacing: 10,
           runSpacing: 10,
           children: items
-              .map((it) => SizedBox(
-                    width: compact ? (MediaQuery.sizeOf(context).width - 48) / 2 : 170,
-                    child: _statCard(it),
-                  ))
+              .map(
+                (it) => SizedBox(
+                  width: compact
+                      ? (MediaQuery.sizeOf(context).width - 48) / 2
+                      : 170,
+                  child: _statCard(it),
+                ),
+              )
               .toList(),
         );
       },
@@ -337,58 +293,76 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _statCard(_Stat s) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
+    final route = switch (s.label) {
+      'Books' => DiiRoutes.browse,
+      'Available' => '${DiiRoutes.browse}?available=true',
+      'Active' => DiiRoutes.receiveReturn,
+      'Overdue' => '${DiiRoutes.loanDirectory}?status=overdue',
+      _ => DiiRoutes.browse,
+    };
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: s.color.withValues(alpha: 0.25),
-          width: 1.2,
+        onTap: () => context.go(route),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: s.color.withValues(alpha: 0.25),
+              width: 1.2,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: s.color,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  s.icon,
+                  color: s.color == DiiColors.yellow
+                      ? DiiColors.blue
+                      : Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      s.value,
+                      style: GoogleFonts.interTight(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: DiiColors.blue,
+                        height: 1.0,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      s.label,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: DiiColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36, height: 36,
-            decoration: BoxDecoration(
-              color: s.color,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              s.icon,
-              color: s.color == DiiColors.yellow ? DiiColors.blue : Colors.white,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  s.value,
-                  style: GoogleFonts.interTight(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: DiiColors.blue,
-                    height: 1.0,
-                  ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  s.label,
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: DiiColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -458,7 +432,8 @@ class _HomePageState extends State<HomePage> {
               Row(
                 children: [
                   Container(
-                    width: 40, height: 40,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: color,
                       borderRadius: BorderRadius.circular(10),
@@ -493,12 +468,14 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
                   InkWell(
-                    onTap: () => context
-                        .go('${DiiRoutes.browse}?category=${cat.id}'),
+                    onTap: () =>
+                        context.go('${DiiRoutes.browse}?category=${cat.id}'),
                     borderRadius: BorderRadius.circular(20),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
                         color: DiiColors.blue.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(20),
@@ -518,8 +495,11 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.arrow_forward_rounded,
-                              size: 14, color: DiiColors.blue),
+                          const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 14,
+                            color: DiiColors.blue,
+                          ),
                         ],
                       ),
                     ),
@@ -536,8 +516,8 @@ class _HomePageState extends State<HomePage> {
                   itemBuilder: (context, i) => BookCard(
                     book: books[i],
                     width: 175,
-                    onTap: () => context
-                        .go('${DiiRoutes.bookDetails}/${books[i].id}'),
+                    onTap: () =>
+                        context.go('${DiiRoutes.bookDetails}/${books[i].id}'),
                   ),
                 ),
               ),
@@ -576,7 +556,8 @@ class _HomePageState extends State<HomePage> {
           Row(
             children: [
               Container(
-                width: 4, height: 18,
+                width: 4,
+                height: 18,
                 decoration: BoxDecoration(
                   color: DiiColors.yellow,
                   borderRadius: BorderRadius.circular(2),
@@ -603,8 +584,7 @@ class _HomePageState extends State<HomePage> {
           _sidebarLink(
             icon: Icons.check_circle_rounded,
             label: 'Available Now',
-            onTap: () =>
-                context.go('${DiiRoutes.browse}?available=true'),
+            onTap: () => context.go('${DiiRoutes.browse}?available=true'),
           ),
           const SizedBox(height: 6),
           _sidebarLink(
@@ -642,7 +622,8 @@ class _HomePageState extends State<HomePage> {
               Row(
                 children: [
                   Container(
-                    width: 4, height: 18,
+                    width: 4,
+                    height: 18,
                     decoration: BoxDecoration(
                       color: DiiColors.yellow,
                       borderRadius: BorderRadius.circular(2),
@@ -664,12 +645,14 @@ class _HomePageState extends State<HomePage> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
                   child: InkWell(
-                    onTap: () => context
-                        .go('${DiiRoutes.browse}?category=${cat.id}'),
+                    onTap: () =>
+                        context.go('${DiiRoutes.browse}?category=${cat.id}'),
                     borderRadius: BorderRadius.circular(8),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 8),
+                        horizontal: 8,
+                        vertical: 8,
+                      ),
                       child: Row(
                         children: [
                           Icon(
@@ -690,8 +673,11 @@ class _HomePageState extends State<HomePage> {
                               ),
                             ),
                           ),
-                          const Icon(Icons.chevron_right_rounded,
-                              size: 16, color: DiiColors.textDisabled),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: DiiColors.textDisabled,
+                          ),
                         ],
                       ),
                     ),
@@ -728,8 +714,11 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded,
-                size: 16, color: DiiColors.textDisabled),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: DiiColors.textDisabled,
+            ),
           ],
         ),
       ),
@@ -737,14 +726,14 @@ class _HomePageState extends State<HomePage> {
   }
 
   IconData _iconFor(String? name) => switch (name) {
-        'computer' => Icons.computer_rounded,
-        'psychology' => Icons.psychology_rounded,
-        'biotech' => Icons.biotech_rounded,
-        'insights' => Icons.insights_rounded,
-        'lightbulb' => Icons.lightbulb_rounded,
-        'calculate' => Icons.calculate_rounded,
-        _ => Icons.menu_book_rounded,
-      };
+    'computer' => Icons.computer_rounded,
+    'psychology' => Icons.psychology_rounded,
+    'biotech' => Icons.biotech_rounded,
+    'insights' => Icons.insights_rounded,
+    'lightbulb' => Icons.lightbulb_rounded,
+    'calculate' => Icons.calculate_rounded,
+    _ => Icons.menu_book_rounded,
+  };
 }
 
 class _Stat {

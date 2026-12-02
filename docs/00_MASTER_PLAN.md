@@ -1,214 +1,84 @@
-# DII Digital Library — Master Plan (v2)
+# DII Digital Library — Project Plan
 
-**Decision:** Firebase abandoned. Full-stack Postgres architecture.
-**Started:** Oct 14, 2026
-**Owner:** Ibrahim Talib (240023018) — DII Capstone
+**Release:** v2
+**Audit date:** 2026-12-02
+**Purpose:** Deliver a secure, responsive digital library for Dushanbe Innovation Institute.
 
----
+## Product roles
 
-## 1. Mission
+- **Student:** discover books, request physical loans, track due dates and history, save titles, read supported PDFs and communicate with staff.
+- **Librarian:** manage inventory and individual copies, review requests, issue and receive books, and support students.
+- **Administrator:** manage users and staff, enforce account status and review library reports.
 
-Real university library app for Dushanbe Innovation Institute.
+## Architecture
 
-- Student — browse books, request loans, see own loans + history
-- Librarian — approve requests, receive returns, manage books
-- Admin — manage users, books, librarians, reports
+```text
+Flutter Web / Android
+        |
+        | HTTPS + JSON / SSE
+        v
+FastAPI application
+        |
+        | SQLModel / SQLAlchemy
+        v
+PostgreSQL
+```
 
-Login: student number only (auto @dii.tj). No Google/Apple. No email self-signup.
+The Flutter client owns presentation, navigation and local UI state. Authorization and role enforcement are implemented in FastAPI. PostgreSQL is the source of truth. Alembic owns schema evolution.
 
-Roles: student | librarian | admin
+## Technology
 
----
+- Flutter / Dart, Provider, go_router
+- FastAPI / Python 3.12, SQLModel, Pydantic
+- PostgreSQL, Alembic
+- JWT access tokens and rotating refresh tokens
+- Server-Sent Events for notification counts
+- Optional Groq API integration for Ibro_Ai
 
-## 2. Why we left Firebase
+## Responsive design contract
 
-- Rules system became the bottleneck
-- No SQL — hard to write reports, joins, aggregations
-- Firestore query limitations
-- Debugging was opaque (no server logs)
-- Vendor lock-in
+| Viewport | Navigation | Layout |
+|---|---|---|
+| Phone, below 600 px | Bottom navigation | Compact spacing, phone-oriented cards and grids |
+| Tablet, 600–1023 px | Compact side navigation | Tablet-aware columns and constrained content |
+| Desktop, 1024 px and wider | Full side navigation | Wider content area and multi-column layouts |
 
-Postgres gives us: real SQL, transactions, indexes, views, full-text search, JSON, logs.
+All primary screens must remain usable in portrait and landscape. Avoid horizontal overflow, clipped controls and interactions that depend only on hover.
 
----
+## Implemented domains
 
-## 3. Architecture
+- Authentication and student roster onboarding
+- Book catalogue, search, categories, ISBN lookup and barcode/copy metadata
+- Saved books and book reader
+- Borrowing requests, approvals, issuance, returns and history
+- User profiles, staff and administrator management
+- Messages, notifications and SSE updates
+- Reports and optional AI assistant
 
-Flutter Web  →  FastAPI  →  Postgres
-(UI, JWT)       (backend)    (data)
-                + SSE notifications
+## Release engineering
 
-### Stack
+- `backend/.env.example` documents required environment variables.
+- `backend/Dockerfile` builds the API container.
+- `docker-compose.yml` starts PostgreSQL, the API and Adminer for local development.
+- Alembic migrations define the database schema.
+- Flutter analysis and widget tests are run before release.
 
-- Frontend: Flutter Web
-- Backend: FastAPI (Python)
-- ORM: SQLModel
-- Migrations: Alembic
-- DB: PostgreSQL 16
-- Auth: JWT (access + refresh)
-- Password hash: bcrypt
-- File uploads: Local disk (dev) / S3 (prod)
-- Notifications: DB-backed + SSE
-- Container: Docker + docker-compose
-- Deploy: Fly.io / Railway
+## Remaining work before production
 
----
+1. Validate a clean database using migrations only.
+2. Complete API integration and role-based end-to-end tests.
+3. Perform visual checks at phone, tablet portrait/landscape and desktop sizes.
+4. Build and smoke-test release web and Android artifacts.
+5. Provision production PostgreSQL and the FastAPI service; the current Render blueprint contains only the static frontend.
+6. Configure production CORS, HTTPS, JWT secret, staff invitation code, optional AI key and persistent upload storage.
+7. Rotate any credentials that were previously placed in tracked documentation.
 
-## 4. Folder layout
+## Security baseline
 
-DII_Library_v2/
-  docs/
-  backend/
-    app/
-      main.py
-      config.py
-      database.py
-      models/
-      schemas/
-      routers/
-      services/
-      auth/
-      notifications/
-    alembic/
-    tests/
-    Dockerfile
-    pyproject.toml
-  frontend/
-  docker-compose.yml
-  README.md
-
----
-
-## 5. MVP scope
-
-- Login / signup (student number)
-- JWT auth
-- Browse books (search, filter, paginate)
-- Book details
-- Request to borrow
-- Librarian approves (custom days)
-- Librarian marks returned
-- My Books / History
-- Profile with avatar
-- In-app notifications
-
-### V1
-
-- Admin dashboard + stats
-- Reports + CSV export
-- Reservations
-- Fines on overdue
-- Email notifications
-
----
-
-## 6. Database tables
-
-- users — student_number, name, email, role, password_hash, avatar_url, department, year, status
-- books — title, author, isbn, category_id, description, cover_url, pdf_url, total_copies, available_copies
-- categories — name, slug, icon, color, sort_order
-- borrowings — user_id, book_id, status, requested_at, approved_at, due_at, returned_at, days, approved_by
-- notifications — user_id, type, title, body, related_id, read, created_at
-- settings — key, value
-- audit_log — actor_id, action, entity, entity_id, meta
-
----
-
-## 7. API endpoints
-
-POST   /auth/signup
-POST   /auth/login
-POST   /auth/refresh
-POST   /auth/logout
-
-GET    /books  ?search=&category=&page=
-GET    /books/{id}
-POST   /books           (staff)
-PATCH  /books/{id}      (staff)
-DELETE /books/{id}      (staff)
-
-GET    /categories
-POST   /categories      (staff)
-
-POST   /borrowings               (student: request)
-GET    /borrowings/mine          (student)
-GET    /borrowings               (staff)
-POST   /borrowings/{id}/approve  body {days}
-POST   /borrowings/{id}/reject
-POST   /borrowings/{id}/return
-
-GET    /users
-GET    /users/{id}
-PATCH  /users/{id}
-POST   /users/{id}/block   (admin)
-
-GET    /notifications
-POST   /notifications/{id}/read
-POST   /notifications/read-all
-GET    /notifications/stream     (SSE)
-
-GET    /reports/summary          (staff)
-
----
-
-## 8. Auth flow
-
-1. Signup: student number + name + password → creates user, returns JWT
-2. Login: student number + password → verify bcrypt → return JWT + refresh
-3. API: Authorization: Bearer <jwt>
-4. Access token 30 min, refresh 30 days
-5. Flutter auto-refreshes before expiry
-
----
-
-## 9. Development environment
-
-docker-compose up
-
-- Backend: http://localhost:8000
-- Swagger: http://localhost:8000/docs
-- Postgres: localhost:5432
-- Flutter: localhost:5050
-
-Env file backend/.env:
-DATABASE_URL=postgresql+asyncpg://dii:dii@localhost:5432/dii_library
-JWT_SECRET=random-32-bytes
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-REFRESH_TOKEN_EXPIRE_DAYS=30
-UPLOAD_DIR=./uploads
-
----
-
-## 10. Ground rules
-
-1. No guessing. Every problem starts with the error message.
-2. Schema first, code second.
-3. One endpoint at a time. Test with curl/Swagger.
-4. One script per task.
-5. Commit after every working step.
-6. No vendor code in Flutter. It talks to our API only.
-7. Local dev must work offline.
-
----
-
-## 11. Next steps
-
-1. DONE — Create folder + master plan
-2. TODO — Write 01_DATABASE_SCHEMA.md
-3. TODO — Write 02_API_ENDPOINTS.md
-4. TODO — Write 03_AUTH_FLOW.md
-5. TODO — Write 04_FRONTEND_STRUCTURE.md
-6. TODO — Write 05_NOTIFICATIONS.md
-7. TODO — docker-compose.yml + FastAPI skeleton
-8. TODO — Alembic migrations
-9. TODO — Auth endpoints
-10. TODO — Books CRUD
-11. TODO — Borrowings flow
-12. TODO — Notifications
-13. TODO — Flutter data layer
-14. TODO — Test end-to-end
-15. TODO — Deploy
-
----
-
-END OF MASTER PLAN
+- Never commit `backend/.env` or real credentials.
+- Student signup requires a pre-registered roster entry.
+- Librarian self-registration requires a private invitation code.
+- Backend dependencies enforce roles independently of frontend visibility.
+- Barcode queries use bound parameters.
+- The PDF proxy requires authentication and rejects private-network destinations.
+- Local Compose database credentials are development-only.

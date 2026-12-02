@@ -77,6 +77,12 @@ def request_borrow(
     session: Annotated[Session, Depends(get_session)],
     user: CurrentUser,
 ):
+    # Serialize requests for the same student so concurrent requests cannot
+    # bypass duplicate-request and borrowing-limit checks.
+    user = session.exec(
+        select(User).where(User.id == user.id).with_for_update()
+    ).one()
+
     book = session.get(Book, body.book_id)
     if not book or book.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
@@ -158,11 +164,17 @@ def list_borrowings(
     stmt = select(Borrowing)
 
     if status_filter:
-        try:
-            st = BorrowStatus(status_filter)
-            stmt = stmt.where(Borrowing.status == st)
-        except ValueError:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid status")
+        if status_filter == "overdue":
+            stmt = stmt.where(
+                Borrowing.status == BorrowStatus.approved,
+                Borrowing.due_at < datetime.now(timezone.utc),
+            )
+        else:
+            try:
+                st = BorrowStatus(status_filter)
+                stmt = stmt.where(Borrowing.status == st)
+            except ValueError:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid status")
 
     if user_id:
         stmt = stmt.where(Borrowing.user_id == user_id)
@@ -186,13 +198,41 @@ def approve(
     session: Annotated[Session, Depends(get_session)],
     staff: StaffUser,
 ):
-    b = session.get(Borrowing, borrowing_id)
+    b = session.exec(
+        select(Borrowing).where(Borrowing.id == borrowing_id).with_for_update()
+    ).first()
     if not b:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Borrowing not found")
     if b.status != BorrowStatus.pending:
         raise HTTPException(status.HTTP_409_CONFLICT, "Not pending")
 
-    book = session.get(Book, b.book_id)
+    student = session.exec(
+        select(User).where(User.id == b.user_id).with_for_update()
+    ).first()
+    if not student or student.status != "active":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Student account is not active")
+    active_loans = session.exec(
+        select(func.count()).select_from(Borrowing).where(
+            Borrowing.user_id == student.id,
+            Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+        )
+    ).one()
+    if active_loans >= student.borrow_limit:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Student has reached the borrowing limit")
+    existing_loan = session.exec(
+        select(Borrowing).where(
+            Borrowing.user_id == student.id,
+            Borrowing.book_id == b.book_id,
+            Borrowing.id != b.id,
+            Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+        )
+    ).first()
+    if existing_loan:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Student already has this book")
+
+    book = session.exec(
+        select(Book).where(Book.id == b.book_id).with_for_update()
+    ).first()
     if not book or book.deleted_at is not None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
     if book.available_copies <= 0:
@@ -230,7 +270,9 @@ def reject(
     session: Annotated[Session, Depends(get_session)],
     staff: StaffUser,
 ):
-    b = session.get(Borrowing, borrowing_id)
+    b = session.exec(
+        select(Borrowing).where(Borrowing.id == borrowing_id).with_for_update()
+    ).first()
     if not b:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Borrowing not found")
     if b.status != BorrowStatus.pending:
@@ -264,13 +306,17 @@ def mark_returned(
     session: Annotated[Session, Depends(get_session)],
     staff: StaffUser,
 ):
-    b = session.get(Borrowing, borrowing_id)
+    b = session.exec(
+        select(Borrowing).where(Borrowing.id == borrowing_id).with_for_update()
+    ).first()
     if not b:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Borrowing not found")
     if b.status not in (BorrowStatus.approved, BorrowStatus.overdue):
         raise HTTPException(status.HTTP_409_CONFLICT, "Not currently out")
 
-    book = session.get(Book, b.book_id)
+    book = session.exec(
+        select(Book).where(Book.id == b.book_id).with_for_update()
+    ).first()
 
     b.status      = BorrowStatus.returned
     b.returned_at = datetime.now(timezone.utc)
@@ -307,18 +353,20 @@ def issue_book(
         select(User).where(
             (User.student_number == body.student_number) &
             (User.role == UserRole.student)
-        )
+        ).with_for_update()
     ).first()
     if not student:
         raise HTTPException(status.HTTP_404_NOT_FOUND,
                             "Student not found")
+    if student.status != "active" or student.deleted_at is not None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Student account is not active")
 
     # 2) find book by code
     book = session.exec(
         select(Book).where(
             (Book.book_code == body.book_code) &
             (Book.deleted_at.is_(None))
-        )
+        ).with_for_update()
     ).first()
     if not book:
         raise HTTPException(status.HTTP_404_NOT_FOUND,
@@ -334,7 +382,7 @@ def issue_book(
         select(Borrowing).where(
             Borrowing.user_id == student.id,
             Borrowing.book_id == book.id,
-            Borrowing.status.in_([BorrowStatus.approved, BorrowStatus.overdue]),
+            Borrowing.status.in_([BorrowStatus.pending, BorrowStatus.approved, BorrowStatus.overdue]),
         )
     ).first()
     if dup:
@@ -381,3 +429,39 @@ def issue_book(
     session.refresh(b)
     return _hydrate(session, b)
 
+
+
+# DELETE /borrowings/{id} — staff explicitly removes a closed history record
+@router.delete("/{borrowing_id}")
+def delete_borrowing(
+    borrowing_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_session)],
+    _staff: StaffUser,
+):
+    b = session.exec(
+        select(Borrowing).where(Borrowing.id == borrowing_id).with_for_update()
+    ).first()
+    if not b:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Borrowing not found")
+
+    # Never remove an outstanding loan: doing so would hide an unreturned copy
+    # and corrupt the live circulation count. Closed and pending records may be
+    # deleted only after an explicit staff action in the history screen.
+    if b.status in (BorrowStatus.approved, BorrowStatus.overdue):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "An active or overdue loan cannot be deleted. Record the book return first.",
+        )
+
+    related_notifications = session.exec(
+        select(Notification).where(
+            Notification.related_id == borrowing_id,
+            Notification.related_type == "borrowing",
+        )
+    ).all()
+    for notification in related_notifications:
+        session.delete(notification)
+
+    session.delete(b)
+    session.commit()
+    return {"ok": True}

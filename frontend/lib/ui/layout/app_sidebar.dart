@@ -7,7 +7,6 @@ import '../../core/colors.dart';
 import '../../core/constants.dart';
 import '../../state/auth_state.dart';
 import '../components/user_avatar.dart';
-import '../components/notification_bell.dart';
 
 class _NavItem {
   final String label;
@@ -27,28 +26,36 @@ class AppSidebar extends StatelessWidget {
   final bool compact;
 
   static final List<_NavItem> _mainItems = [
-    _NavItem('Home',         Icons.home_rounded,           DiiRoutes.home),
-    _NavItem('Browse',       Icons.library_books_rounded,  DiiRoutes.browse),
-    _NavItem('My Books',     Icons.book_rounded,           DiiRoutes.myBooks),
-    _NavItem('History',      Icons.history_rounded,        DiiRoutes.history),
-    _NavItem('Saved Books',  Icons.bookmark_outline_rounded, '/saved'),
-    _NavItem('Messages',     Icons.chat_bubble_outline_rounded, '/messages'),
-    _NavItem('Ibro_Ai',       Icons.auto_awesome_rounded,      '/ai'),
-    _NavItem('Profile',      Icons.person_rounded,         DiiRoutes.profile),
+    _NavItem('Home', Icons.home_rounded, DiiRoutes.home),
+    _NavItem('Browse', Icons.library_books_rounded, DiiRoutes.browse),
+    _NavItem('My Books', Icons.book_rounded, DiiRoutes.myBooks),
+    _NavItem('History', Icons.history_rounded, DiiRoutes.history),
+    _NavItem('Saved Books', Icons.bookmark_outline_rounded, '/saved'),
+    _NavItem('Messages', Icons.chat_bubble_outline_rounded, '/messages'),
+    _NavItem('Library Assistant', Icons.auto_awesome_rounded, '/ai'),
+    _NavItem('Profile', Icons.person_rounded, DiiRoutes.profile),
   ];
 
   static final List<_NavItem> _staffItems = [
-    _NavItem('Issue Book',   Icons.add_circle_outline_rounded, '/issue-book'),
-    _NavItem('Requests',     Icons.inbox_rounded,          DiiRoutes.borrowRequests),
-    _NavItem('Returns',      Icons.assignment_return_rounded, DiiRoutes.receiveReturn),
-    _NavItem('Manage Books', Icons.edit_note_rounded,      DiiRoutes.manageBooks),
-    _NavItem('Students',     Icons.people_rounded,         DiiRoutes.students),
+    _NavItem('Issue Book', Icons.add_circle_outline_rounded, '/issue-book'),
+    _NavItem('Requests', Icons.inbox_rounded, DiiRoutes.borrowRequests),
+    _NavItem(
+      'Returns',
+      Icons.assignment_return_rounded,
+      DiiRoutes.receiveReturn,
+    ),
+    _NavItem('Manage Books', Icons.edit_note_rounded, DiiRoutes.manageBooks),
+    _NavItem('Students', Icons.people_rounded, DiiRoutes.students),
+    _NavItem(
+      'Account Directory',
+      Icons.manage_accounts_rounded,
+      DiiRoutes.manageUsers,
+    ),
   ];
 
   static final List<_NavItem> _adminItems = [
-    _NavItem('Users',        Icons.group_rounded,          DiiRoutes.manageUsers),
-    _NavItem('Librarians',   Icons.badge_rounded,          DiiRoutes.manageLibrarians),
-    _NavItem('Reports',      Icons.bar_chart_rounded,      DiiRoutes.reports),
+    _NavItem('Librarians', Icons.badge_rounded, DiiRoutes.manageLibrarians),
+    _NavItem('Reports', Icons.bar_chart_rounded, DiiRoutes.reports),
   ];
 
   @override
@@ -67,65 +74,50 @@ class AppSidebar extends StatelessWidget {
             children: [
               // ─── Brand ───
               Padding(
-                padding: EdgeInsets.fromLTRB(compact ? 16 : 20, 20, compact ? 16 : 20, 16),
+                padding: EdgeInsets.fromLTRB(
+                  compact ? 16 : 20,
+                  20,
+                  compact ? 16 : 20,
+                  16,
+                ),
                 child: compact
                     ? Column(
                         children: [
                           Container(
-                            width: 40,
-                            height: 40,
+                            padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: DiiColors.yellow,
-                              borderRadius: BorderRadius.circular(12),
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.menu_book_rounded,
-                                color: DiiColors.blue, size: 22),
+                            child: Image.asset(
+                              'assets/images/digital_library.png',
+                              width: 48,
+                              height: 32,
+                              fit: BoxFit.contain,
+                            ),
                           ),
                           const SizedBox(height: 8),
-                          const NotificationBell(
-                            iconColor: Colors.white,
-                            iconSize: 22,
-                          ),
                         ],
                       )
                     : Row(
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: DiiColors.yellow,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.menu_book_rounded,
-                                color: DiiColors.blue, size: 20),
-                          ),
-                          const SizedBox(width: 12),
                           Expanded(
-                            child: RichText(
-                              text: TextSpan(children: [
-                                TextSpan(
-                                  text: 'DII ',
-                                  style: GoogleFonts.interTight(
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                    fontSize: 18,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: 'Library',
-                                  style: GoogleFonts.interTight(
-                                    fontWeight: FontWeight.w900,
-                                    color: DiiColors.yellow,
-                                    fontSize: 18,
-                                  ),
-                                ),
-                              ]),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Image.asset(
+                                'assets/images/digital_library.png',
+                                height: 46,
+                                fit: BoxFit.contain,
+                                alignment: Alignment.centerLeft,
+                              ),
                             ),
-                          ),
-                          const NotificationBell(
-                            iconColor: Colors.white,
-                            iconSize: 22,
                           ),
                         ],
                       ),
@@ -156,8 +148,12 @@ class AppSidebar extends StatelessWidget {
 
               // ─── Account strip ───
               Divider(color: Colors.white.withValues(alpha: 0.08), height: 1),
-              _accountStrip(context, user?.name ?? 'Guest', user?.role.label ?? '',
-                  compact: compact),
+              _accountStrip(
+                context,
+                user?.name ?? 'Guest',
+                user?.role.label ?? '',
+                compact: compact,
+              ),
             ],
           ),
         ),
@@ -166,38 +162,47 @@ class AppSidebar extends StatelessWidget {
   }
 
   Widget _section(String label) => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.4),
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+    child: Text(
+      label,
+      style: TextStyle(
+        color: Colors.white.withValues(alpha: 0.4),
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.2,
+      ),
+    ),
+  );
 
   Widget _link(BuildContext context, _NavItem it) {
     final active = currentRoute == it.route;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Material(
-        color: active ? Colors.white.withValues(alpha: 0.08) : Colors.transparent,
+        color: active
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(10),
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
           onTap: () => context.go(it.route),
           child: Padding(
             padding: EdgeInsets.symmetric(
-                horizontal: compact ? 0 : 12, vertical: 12),
+              horizontal: compact ? 0 : 12,
+              vertical: 12,
+            ),
             child: Row(
-              mainAxisAlignment:
-                  compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+              mainAxisAlignment: compact
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.start,
               children: [
-                Icon(it.icon,
-                    size: 20,
-                    color: active ? DiiColors.yellow : Colors.white.withValues(alpha: 0.75)),
+                Icon(
+                  it.icon,
+                  size: 20,
+                  color: active
+                      ? DiiColors.yellow
+                      : Colors.white.withValues(alpha: 0.75),
+                ),
                 if (!compact) ...[
                   const SizedBox(width: 12),
                   Expanded(
@@ -214,7 +219,8 @@ class AppSidebar extends StatelessWidget {
                   ),
                   if (active)
                     Container(
-                      width: 4, height: 20,
+                      width: 4,
+                      height: 20,
                       decoration: BoxDecoration(
                         color: DiiColors.yellow,
                         borderRadius: BorderRadius.circular(2),
@@ -229,8 +235,12 @@ class AppSidebar extends StatelessWidget {
     );
   }
 
-  Widget _accountStrip(BuildContext context, String name, String role,
-      {required bool compact}) {
+  Widget _accountStrip(
+    BuildContext context,
+    String name,
+    String role, {
+    required bool compact,
+  }) {
     return Padding(
       padding: EdgeInsets.all(compact ? 10 : 14),
       child: compact
@@ -269,7 +279,9 @@ class AppSidebar extends StatelessWidget {
                       const SizedBox(height: 2),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: DiiColors.yellow.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(4),

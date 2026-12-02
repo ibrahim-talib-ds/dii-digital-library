@@ -5,12 +5,7 @@ import '../../core/colors.dart';
 import '../../data/models/book.dart';
 
 class BookCard extends StatefulWidget {
-  const BookCard({
-    super.key,
-    required this.book,
-    this.onTap,
-    this.width = 170,
-  });
+  const BookCard({super.key, required this.book, this.onTap, this.width = 170});
 
   final Book book;
   final VoidCallback? onTap;
@@ -31,7 +26,7 @@ class _BookCardState extends State<BookCard> {
       width: widget.width,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hovering = true),
-        onExit:  (_) => setState(() => _hovering = false),
+        onExit: (_) => setState(() => _hovering = false),
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           onTap: widget.onTap,
@@ -53,7 +48,8 @@ class _BookCardState extends State<BookCard> {
                             boxShadow: [
                               BoxShadow(
                                 color: DiiColors.blue.withValues(
-                                    alpha: _hovering ? 0.22 : 0.12),
+                                  alpha: _hovering ? 0.22 : 0.12,
+                                ),
                                 blurRadius: _hovering ? 22 : 14,
                                 offset: const Offset(0, 8),
                               ),
@@ -94,11 +90,31 @@ class _BookCardState extends State<BookCard> {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
+                if (book.categoryNames.isNotEmpty ||
+                    book.categoryName != null) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    (book.categoryNames.isNotEmpty
+                            ? book.categoryNames
+                            : [book.categoryName!])
+                        .join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 9.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w700,
+                      color: DiiColors.blue,
+                    ),
+                  ),
+                ],
                 if (book.bookCode != null) ...[
                   const SizedBox(height: 5),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: DiiColors.blue.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(4),
@@ -151,19 +167,21 @@ class _BookCardState extends State<BookCard> {
         children: [
           // yellow "ribbon" corner
           Positioned(
-            top: 0, right: 0,
+            top: 0,
+            right: 0,
             child: ClipPath(
               clipper: _CornerClipper(),
-              child: Container(
-                width: 50, height: 50,
-                color: DiiColors.yellow,
-              ),
+              child: Container(width: 50, height: 50, color: DiiColors.yellow),
             ),
           ),
           Positioned(
-            top: 10, right: 10,
-            child: Icon(Icons.bookmark_rounded,
-                color: DiiColors.blue, size: 16),
+            top: 10,
+            right: 10,
+            child: Icon(
+              Icons.bookmark_rounded,
+              color: DiiColors.blue,
+              size: 16,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 40, 14),
@@ -171,8 +189,11 @@ class _BookCardState extends State<BookCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(Icons.menu_book_rounded,
-                    color: DiiColors.yellow.withValues(alpha: 0.9), size: 22),
+                Icon(
+                  Icons.menu_book_rounded,
+                  color: DiiColors.yellow.withValues(alpha: 0.9),
+                  size: 22,
+                ),
                 Flexible(
                   child: Text(
                     book.title,
@@ -188,7 +209,9 @@ class _BookCardState extends State<BookCard> {
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 6, vertical: 2),
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: DiiColors.yellow,
                     borderRadius: BorderRadius.circular(4),

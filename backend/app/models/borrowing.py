@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy import Column, Enum as SAEnum, SmallInteger
+from sqlalchemy import Column, Enum as SAEnum, Index, SmallInteger, text
 from sqlmodel import Field, SQLModel
 
 from app.models.enums import BorrowStatus
@@ -10,6 +10,16 @@ from app.models.enums import BorrowStatus
 
 class Borrowing(SQLModel, table=True):
     __tablename__ = "borrowings"
+    __table_args__ = (
+        Index(
+            "uq_borrowings_pending_user_book", "user_id", "book_id",
+            unique=True, postgresql_where=text("status = 'pending'"),
+        ),
+        Index(
+            "uq_borrowings_loan_user_book", "user_id", "book_id",
+            unique=True, postgresql_where=text("status IN ('approved', 'overdue')"),
+        ),
+    )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="users.id", index=True)

@@ -90,6 +90,11 @@ class _ProfilePageState extends State<ProfilePage> {
     final me = auth.user;
     if (me == null) return;
 
+    if (_name.text.trim().length < 2) {
+      _snack('Name must contain at least 2 characters', DiiColors.danger);
+      return;
+    }
+
     setState(() => _saving = true);
     final repo = context.read<UsersRepository>();
 
@@ -186,13 +191,15 @@ class _ProfilePageState extends State<ProfilePage> {
     _loadFrom(me);
 
     final isPhone = DiiBreakpoints.isPhone(context);
+    final stackProfileCards = MediaQuery.sizeOf(context).width < 820;
 
     return ResponsiveShell(
       currentRoute: DiiRoutes.profile,
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isPhone ? 14 : 24),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
               child: Column(
@@ -200,7 +207,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 children: [
                   _pageHeader(isPhone),
                   const SizedBox(height: 20),
-                  isPhone
+                  stackProfileCards
                       ? Column(
                           children: [
                             _avatarCard(me),
@@ -569,7 +576,7 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _readOnly(User u) {
     return Column(
       children: [
-        _infoRow('Student Number', u.studentNumber, Icons.badge_outlined),
+        _infoRow('Account Number', u.studentNumber, Icons.badge_outlined),
         _divider(),
         _infoRow('Email', u.email, Icons.email_outlined),
         _divider(),
@@ -646,7 +653,7 @@ class _ProfilePageState extends State<ProfilePage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // read-only
-        _readOnlyRow('Student Number', u.studentNumber, Icons.badge_outlined),
+        _readOnlyRow('Account Number', u.studentNumber, Icons.badge_outlined),
         const SizedBox(height: 12),
         _readOnlyRow('Email', u.email, Icons.email_outlined),
         const SizedBox(height: 20),

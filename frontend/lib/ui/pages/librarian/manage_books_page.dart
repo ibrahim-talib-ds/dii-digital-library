@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:barcode_widget/barcode_widget.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/breakpoints.dart';
@@ -64,12 +65,123 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
     final saved = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _BookEditorDialog(
-        existing: existing,
-        categories: _categories,
-      ),
+      builder: (_) =>
+          _BookEditorDialog(existing: existing, categories: _categories),
     );
     if (saved == true) setState(_reload);
+  }
+
+  Future<void> _showCopyBarcodes(Book book) async {
+    final copies = book.copyIds;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Physical copy labels',
+                  style: GoogleFonts.interTight(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    color: DiiColors.blue,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  book.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: DiiColors.textSecondary),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Book code: ${book.bookCode ?? 'Not assigned'}  •  ISBN: ${book.isbn ?? 'Not supplied'}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: DiiColors.textSecondary,
+                  ),
+                ),
+                const Divider(height: 24),
+                if (copies.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'This older catalogue record has no saved copy barcode records. Edit its copy quantity to generate labels.',
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: copies.length,
+                      separatorBuilder: (_, __) => const Divider(height: 16),
+                      itemBuilder: (_, index) {
+                        final copy = copies[index];
+                        final code = copy['id']?.toString() ?? '';
+                        final status = copy['status']?.toString() ?? 'unknown';
+                        return Row(
+                          children: [
+                            Expanded(
+                              child: BarcodeWidget(
+                                barcode: Barcode.code128(),
+                                data: code,
+                                height: 54,
+                                drawText: false,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            SizedBox(
+                              width: 150,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  SelectableText(
+                                    code,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    status.toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: status == 'available'
+                                          ? Colors.green
+                                          : DiiColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('Close'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _delete(Book book) async {
@@ -80,13 +192,17 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
         title: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: DiiColors.danger,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.delete_outline_rounded,
-                  color: Colors.white, size: 22),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
             ),
             const SizedBox(width: 12),
             const Text('Delete Book?'),
@@ -125,11 +241,9 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +254,8 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isPhone ? 14 : 24),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1300),
               child: Column(
@@ -181,23 +296,30 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Text('Home',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.blue,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Home',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.blue,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 14, color: DiiColors.textSecondary),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: DiiColors.textSecondary,
+                    ),
                   ),
-                  Text('Books Catalog',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Books Catalog',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -252,8 +374,10 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
         hintText: 'Search books by title, author, or code',
         prefixIcon: const Icon(Icons.search_rounded, color: DiiColors.blue),
         isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+        contentPadding: const EdgeInsets.symmetric(
+          vertical: 14,
+          horizontal: 12,
+        ),
         suffixIcon: _search.isEmpty
             ? null
             : IconButton(
@@ -300,8 +424,7 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
           children: [
             // counter strip
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: DiiColors.blue.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
@@ -312,13 +435,17 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
               child: Row(
                 children: [
                   Container(
-                    width: 36, height: 36,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: DiiColors.blue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.menu_book_rounded,
-                        color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.menu_book_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -335,15 +462,17 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
             const SizedBox(height: 16),
 
             // ─── classic table ───
-            if (!isPhone) _desktopTable(ok.data.items)
-            else Column(
-              children: [
-                for (final b in ok.data.items) ...[
-                  _mobileCard(b),
-                  const SizedBox(height: 10),
+            if (!isPhone)
+              _desktopTable(ok.data.items)
+            else
+              Column(
+                children: [
+                  for (final b in ok.data.items) ...[
+                    _mobileCard(b),
+                    const SizedBox(height: 10),
+                  ],
                 ],
-              ],
-            ),
+              ),
           ],
         );
       },
@@ -362,15 +491,13 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
         children: [
           // table header
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
               color: DiiColors.blue.withValues(alpha: 0.04),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(
-                bottom: BorderSide(color: DiiColors.border),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
               ),
+              border: Border(bottom: BorderSide(color: DiiColors.border)),
             ),
             child: Row(
               children: [
@@ -378,44 +505,52 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
                 const SizedBox(width: 14),
                 Expanded(
                   flex: 4,
-                  child: Text('BOOK',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'BOOK',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Text('CATEGORY',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'CATEGORY',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Text('COPIES',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'COPIES',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 100,
-                  child: Text('ACTIONS',
-                      textAlign: TextAlign.right,
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'ACTIONS',
+                    textAlign: TextAlign.right,
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -472,7 +607,9 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 2),
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: DiiColors.blue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(4),
@@ -494,8 +631,7 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
           Expanded(
             flex: 2,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: DiiColors.yellow.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(6),
@@ -504,7 +640,9 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
                 ),
               ),
               child: Text(
-                b.categoryName ?? '—',
+                (b.categoryNames.isNotEmpty
+                    ? b.categoryNames.join(', ')
+                    : (b.categoryName ?? '—')),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.inter(
@@ -515,15 +653,19 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
               ),
             ),
           ),
-          Expanded(
-            flex: 2,
-            child: _copiesPill(b),
-          ),
+          Expanded(flex: 2, child: _copiesPill(b)),
           SizedBox(
-            width: 100,
+            width: 132,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                _iconAction(
+                  Icons.qr_code_2_rounded,
+                  DiiColors.blue,
+                  'Copy barcodes',
+                  () => _showCopyBarcodes(b),
+                ),
+                const SizedBox(width: 4),
                 _iconAction(
                   Icons.edit_outlined,
                   DiiColors.blue,
@@ -551,14 +693,13 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
     final color = out
         ? DiiColors.danger
         : low
-            ? DiiColors.yellow
-            : DiiColors.blue;
+        ? DiiColors.yellow
+        : DiiColors.blue;
 
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.symmetric(
-              horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(6),
@@ -568,9 +709,7 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                out
-                    ? Icons.block_rounded
-                    : Icons.check_circle_rounded,
+                out ? Icons.block_rounded : Icons.check_circle_rounded,
                 size: 12,
                 color: out ? DiiColors.danger : DiiColors.blue,
               ),
@@ -643,24 +782,29 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(b.author,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: DiiColors.textSecondary,
-                    )),
+                Text(
+                  b.author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: DiiColors.textSecondary,
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    if (b.bookCode != null)
-                      _chip(b.bookCode!, DiiColors.blue),
-                    if (b.categoryName != null)
+                    if (b.bookCode != null) _chip(b.bookCode!, DiiColors.blue),
+                    if (b.categoryNames.isNotEmpty)
+                      _chip(b.categoryNames.join(' · '), DiiColors.yellow)
+                    else if (b.categoryName != null)
                       _chip(b.categoryName!, DiiColors.yellow),
-                    _chip('${b.availableCopies}/${b.totalCopies}',
-                        DiiColors.blue),
+                    _chip(
+                      '${b.availableCopies}/${b.totalCopies}',
+                      DiiColors.blue,
+                    ),
                   ],
                 ),
               ],
@@ -668,11 +812,26 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
           ),
           Column(
             children: [
-              _iconAction(Icons.edit_outlined, DiiColors.blue, 'Edit',
-                  () => _openEditor(existing: b)),
+              _iconAction(
+                Icons.qr_code_2_rounded,
+                DiiColors.blue,
+                'Copy barcodes',
+                () => _showCopyBarcodes(b),
+              ),
               const SizedBox(height: 6),
-              _iconAction(Icons.delete_outline_rounded, DiiColors.danger,
-                  'Delete', () => _delete(b)),
+              _iconAction(
+                Icons.edit_outlined,
+                DiiColors.blue,
+                'Edit',
+                () => _openEditor(existing: b),
+              ),
+              const SizedBox(height: 6),
+              _iconAction(
+                Icons.delete_outline_rounded,
+                DiiColors.danger,
+                'Delete',
+                () => _delete(b),
+              ),
             ],
           ),
         ],
@@ -703,7 +862,8 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
   // ─── cover ───
   Widget _cover(Book b, double w, double h) {
     return SizedBox(
-      width: w, height: h,
+      width: w,
+      height: h,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: b.coverUrl != null && b.coverUrl!.isNotEmpty
@@ -718,70 +878,84 @@ class _ManageBooksPageState extends State<ManageBooksPage> {
   }
 
   Widget _coverFallback() => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [DiiColors.blue, DiiColors.deep],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: const Icon(Icons.menu_book_rounded,
-            color: DiiColors.yellow, size: 22),
-      );
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [DiiColors.blue, DiiColors.deep],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+    ),
+    child: const Icon(
+      Icons.menu_book_rounded,
+      color: DiiColors.yellow,
+      size: 22,
+    ),
+  );
 
   Widget _empty() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 100, height: 100,
-              decoration: BoxDecoration(
-                color: DiiColors.blue.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.menu_book_outlined,
-                  size: 50, color: DiiColors.blue.withValues(alpha: 0.4)),
-            ),
-            const SizedBox(height: 20),
-            Text('No books yet',
-                style: GoogleFonts.interTight(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.blue,
-                )),
-            const SizedBox(height: 6),
-            const Text('Add your first book to get started',
-                style: TextStyle(color: DiiColors.textSecondary)),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: () => _openEditor(),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add First Book'),
-            ),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            color: DiiColors.blue.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.menu_book_outlined,
+            size: 50,
+            color: DiiColors.blue.withValues(alpha: 0.4),
+          ),
         ),
-      );
+        const SizedBox(height: 20),
+        Text(
+          'No books yet',
+          style: GoogleFonts.interTight(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.blue,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Add your first book to get started',
+          style: TextStyle(color: DiiColors.textSecondary),
+        ),
+        const SizedBox(height: 20),
+        ElevatedButton.icon(
+          onPressed: () => _openEditor(),
+          icon: const Icon(Icons.add_rounded, size: 18),
+          label: const Text('Add First Book'),
+        ),
+      ],
+    ),
+  );
 
   Widget _error() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 64, color: DiiColors.textDisabled),
-            const SizedBox(height: 12),
-            const Text('Could not load books'),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => setState(_reload),
-              child: const Text('Retry'),
-            ),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.cloud_off_rounded,
+          size: 64,
+          color: DiiColors.textDisabled,
         ),
-      );
+        const SizedBox(height: 12),
+        const Text('Could not load books'),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => setState(_reload),
+          child: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -806,7 +980,6 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
   bool _scanningCopy = false;
   String? _copyScanError;
 
-
   Future<String?> _scanBarcode(TextEditingController controller) async {
     final result = await showDialog<String>(
       context: context,
@@ -820,7 +993,6 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
     return null;
   }
 
-
   Future<void> _lookupCopy(String code) async {
     if (code.trim().isEmpty) return;
     setState(() {
@@ -828,18 +1000,18 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
       _copyScanError = null;
       _scannedCopyBook = null;
     });
-    
+
     final repo = context.read<BooksRepository>();
     final res = await repo.lookupCopy(code.trim());
-    
+
     if (!mounted) return;
     setState(() => _scanningCopy = false);
-    
+
     switch (res) {
       case Ok(:final data):
         setState(() {
           _scannedCopyBook = data;
-          
+
           // ─── AUTO-FILL THE FORM FIELDS ───
           _title.text = data.title;
           _author.text = data.author;
@@ -848,17 +1020,15 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
           _cover.text = data.coverUrl ?? '';
           _pdf.text = data.pdfUrl ?? '';
           _desc.text = data.description ?? '';
-          
+
           // Auto-fill book code and category too
           if (data.bookCode != null && data.bookCode!.isNotEmpty) {
             _code.text = data.bookCode!;
           }
-          
-          // The Book model in Flutter should have categoryId, 
-          // If it causes an error, we will remove this line.
-          if (data.categoryId != null) {
-             _categoryId = data.categoryId;
-          }
+
+          _categoryIds
+            ..clear()
+            ..addAll(data.categoryIds);
         });
       case Err(:final error):
         setState(() => _copyScanError = error.toString());
@@ -867,14 +1037,18 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
 
   Future<void> _lookupIsbn(String isbn) async {
     if (isbn.trim().isEmpty) return;
-    
-        
+    if (!_isValidIsbn(isbn)) {
+      _snack('Enter a valid ISBN-10 or ISBN-13 before searching.');
+      return;
+    }
+    isbn = isbn.replaceAll(RegExp(r'[-\s]'), '').toUpperCase();
+
     try {
       final repo = context.read<BooksRepository>();
       final res = await repo.lookupIsbn(isbn.trim());
-      
+
       if (!mounted) return;
-            
+
       switch (res) {
         case Ok(:final data):
           setState(() {
@@ -890,10 +1064,10 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
       }
     } catch (e) {
       if (!mounted) return;
-            _snack('Error: $e');
+      _snack('Error: $e');
     }
   }
-  
+
   // live-updates the barcode preview
   final _previewTick = ValueNotifier<int>(0);
   final _cover = TextEditingController();
@@ -902,7 +1076,7 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
   final _total = TextEditingController(text: '1');
   final _desc = TextEditingController();
 
-  String? _categoryId;
+  final Set<String> _categoryIds = {};
   bool _saving = false;
 
   bool get _isNew => widget.existing == null;
@@ -910,6 +1084,7 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
   @override
   void initState() {
     super.initState();
+    _code.addListener(_refreshBarcodePreview);
     final e = widget.existing;
     if (e != null) {
       _title.text = e.title;
@@ -921,12 +1096,39 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
       _pages.text = e.pages?.toString() ?? '';
       _total.text = e.totalCopies.toString();
       _desc.text = e.description ?? '';
-      _categoryId = e.categoryId;
+      _categoryIds.addAll(
+        e.categoryIds.isNotEmpty
+            ? e.categoryIds
+            : (e.categoryId == null ? [] : [e.categoryId!]),
+      );
     }
+  }
+
+  void _refreshBarcodePreview() => _previewTick.value++;
+
+  bool _isValidIsbn(String value) {
+    final raw = value.replaceAll(RegExp(r'[-\s]'), '').toUpperCase();
+    if (raw.isEmpty) return true;
+    if (raw.length == 13 && RegExp(r'^\d{13}$').hasMatch(raw)) {
+      final sum = List.generate(
+        12,
+        (i) => int.parse(raw[i]) * (i.isEven ? 1 : 3),
+      ).fold<int>(0, (a, b) => a + b);
+      return (10 - sum % 10) % 10 == int.parse(raw[12]);
+    }
+    if (raw.length == 10 && RegExp(r'^\d{9}[\dX]$').hasMatch(raw)) {
+      final sum = List.generate(
+        10,
+        (i) => (10 - i) * (raw[i] == 'X' ? 10 : int.parse(raw[i])),
+      ).fold<int>(0, (a, b) => a + b);
+      return sum % 11 == 0;
+    }
+    return false;
   }
 
   @override
   void dispose() {
+    _code.removeListener(_refreshBarcodePreview);
     _title.dispose();
     _author.dispose();
     _code.dispose();
@@ -946,20 +1148,31 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
       _snack('Title and author are required');
       return;
     }
+    if (!_isValidIsbn(_isbn.text)) {
+      _snack('ISBN is not valid. Check the digits or leave it blank.');
+      return;
+    }
+    final copies = int.tryParse(_total.text.trim());
+    if (copies == null || copies < 0 || copies > 500) {
+      _snack('Enter a valid copy quantity between 0 and 500.');
+      return;
+    }
 
     setState(() => _saving = true);
 
     final body = <String, dynamic>{
       'title': _title.text.trim(),
       'author': _author.text.trim(),
-      'book_code': _code.text.trim().isEmpty ? null : _code.text.trim(),
+      'book_code': _code.text.trim().isEmpty
+          ? null
+          : _code.text.trim().toUpperCase(),
       'isbn': _isbn.text.trim().isEmpty ? null : _isbn.text.trim(),
       'cover_url': _cover.text.trim().isEmpty ? null : _cover.text.trim(),
       'pdf_url': _pdf.text.trim().isEmpty ? null : _pdf.text.trim(),
       'description': _desc.text.trim().isEmpty ? null : _desc.text.trim(),
       'pages': int.tryParse(_pages.text.trim()),
-      'total_copies': int.tryParse(_total.text.trim()) ?? 1,
-      'category_id': _categoryId,
+      'total_copies': copies,
+      'category_ids': _categoryIds.toList(),
     };
 
     final repo = context.read<BooksRepository>();
@@ -983,7 +1196,6 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
     return Dialog(
@@ -1004,21 +1216,39 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
               child: Row(
                 children: [
                   Container(
-                    width: 40, height: 40,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: DiiColors.yellow,
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const Icon(Icons.add_rounded, color: DiiColors.blue, size: 24),
+                    child: const Icon(
+                      Icons.add_rounded,
+                      color: DiiColors.blue,
+                      size: 24,
+                    ),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Add New Book', style: GoogleFonts.interTight(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                        Text(
+                          'Add New Book',
+                          style: GoogleFonts.interTight(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        Text('Scan the book barcode or ISBN to get details automatically', style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12)),
+                        Text(
+                          'Identify the edition, register it in DII, then label each physical copy.',
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.8),
+                            fontSize: 12,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1042,13 +1272,15 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         // Step 1: Scan Book Info (Tabs)
-                        _sectionLabel('1. SCAN BOOK INFORMATION'),
+                        _sectionLabel('STEP 1 · IDENTIFY THE BOOK EDITION'),
                         const SizedBox(height: 10),
                         Row(
                           children: [
                             Expanded(
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 decoration: BoxDecoration(
                                   color: DiiColors.blue,
                                   borderRadius: BorderRadius.circular(8),
@@ -1056,9 +1288,20 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 16),
+                                    const Icon(
+                                      Icons.qr_code_scanner_rounded,
+                                      color: Colors.white,
+                                      size: 16,
+                                    ),
                                     const SizedBox(width: 8),
-                                    Text('Scan from Book', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
+                                    Text(
+                                      'Scan from Book',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
@@ -1066,14 +1309,23 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(color: DiiColors.border),
                                 ),
                                 child: Center(
-                                  child: Text('Manual Entry', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w800, color: DiiColors.textSecondary)),
+                                  child: Text(
+                                    'Manual Entry',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: DiiColors.textSecondary,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1087,20 +1339,44 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                             Expanded(
                               child: Container(
                                 padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: DiiColors.border)),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: DiiColors.border),
+                                ),
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
                                     Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
                                       children: [
-                                        const Icon(Icons.qr_code_scanner_rounded, size: 20, color: DiiColors.blue),
+                                        const Icon(
+                                          Icons.qr_code_scanner_rounded,
+                                          size: 20,
+                                          color: DiiColors.blue,
+                                        ),
                                         const SizedBox(width: 8),
-                                        Text('Scan Book Barcode', style: GoogleFonts.interTight(fontWeight: FontWeight.w900, fontSize: 13, color: DiiColors.textPrimary)),
+                                        Text(
+                                          'Scan Book Barcode',
+                                          style: GoogleFonts.interTight(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 13,
+                                            color: DiiColors.textPrimary,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 4),
-                                    Text('Connect USB scanner and scan here:', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: DiiColors.textSecondary)),
+                                    Text(
+                                      'Connect USB scanner and scan here:',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: DiiColors.textSecondary,
+                                      ),
+                                    ),
                                     const SizedBox(height: 12),
                                     TextField(
                                       controller: _copyBarcodeCtl,
@@ -1108,28 +1384,83 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                                       onSubmitted: _lookupCopy,
                                       decoration: InputDecoration(
                                         hintText: 'e.g. CS-001-01',
-                                        prefixIcon: _scanningCopy 
-                                            ? const Padding(padding: EdgeInsets.all(12), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
-                                            : const Icon(Icons.usb_rounded, size: 18),
+                                        prefixIcon: _scanningCopy
+                                            ? const Padding(
+                                                padding: EdgeInsets.all(12),
+                                                child: SizedBox(
+                                                  width: 16,
+                                                  height: 16,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.usb_rounded,
+                                                size: 18,
+                                              ),
                                         border: const OutlineInputBorder(),
-                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 14,
+                                            ),
                                       ),
                                     ),
                                     if (_copyScanError != null) ...[
                                       const SizedBox(height: 8),
-                                      Text(_copyScanError!, style: const TextStyle(color: DiiColors.danger, fontSize: 10, fontWeight: FontWeight.bold)),
+                                      Text(
+                                        _copyScanError!,
+                                        style: const TextStyle(
+                                          color: DiiColors.danger,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
                                     ],
                                     if (_scannedCopyBook != null) ...[
                                       const SizedBox(height: 8),
                                       Container(
                                         padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(color: Colors.green.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6), border: Border.all(color: Colors.green)),
+                                        decoration: BoxDecoration(
+                                          color: Colors.green.withValues(
+                                            alpha: 0.1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            6,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.green,
+                                          ),
+                                        ),
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
-                                            Text(_scannedCopyBook!.title, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green)),
-                                            Text('Author: ${_scannedCopyBook!.author}', style: const TextStyle(fontSize: 10, color: Colors.green)),
-                                            Text('Status: Available', style: const TextStyle(fontSize: 10, color: Colors.green, fontWeight: FontWeight.bold)),
+                                            Text(
+                                              _scannedCopyBook!.title,
+                                              style: const TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.bold,
+                                                color: Colors.green,
+                                              ),
+                                            ),
+                                            Text(
+                                              'Author: ${_scannedCopyBook!.author}',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.green,
+                                              ),
+                                            ),
+                                            Text(
+                                              'Status: Available',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                color: Colors.green,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),
@@ -1142,25 +1473,62 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                             Expanded(
                               child: Container(
                                 padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: DiiColors.border)),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: DiiColors.border),
+                                ),
                                 child: Column(
                                   children: [
-                                    const Icon(Icons.qr_code_2_rounded, size: 32, color: DiiColors.blue),
+                                    const Icon(
+                                      Icons.qr_code_2_rounded,
+                                      size: 32,
+                                      color: DiiColors.blue,
+                                    ),
                                     const SizedBox(height: 8),
-                                    Text('Scan ISBN', style: GoogleFonts.interTight(fontWeight: FontWeight.w900, fontSize: 13, color: DiiColors.textPrimary)),
+                                    Text(
+                                      'Scan ISBN',
+                                      style: GoogleFonts.interTight(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13,
+                                        color: DiiColors.textPrimary,
+                                      ),
+                                    ),
                                     const SizedBox(height: 4),
-                                    Text('Scan ISBN to auto-fill details.', textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: DiiColors.textSecondary)),
+                                    Text(
+                                      'Scan ISBN to auto-fill details.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: DiiColors.textSecondary,
+                                      ),
+                                    ),
                                     const SizedBox(height: 12),
                                     SizedBox(
-                                      height: 34, width: double.infinity,
+                                      height: 34,
+                                      width: double.infinity,
                                       child: OutlinedButton.icon(
                                         onPressed: () async {
-                                          final code = await _scanBarcode(_isbn);
-                                          if (code != null) await _lookupIsbn(code);
+                                          final code = await _scanBarcode(
+                                            _isbn,
+                                          );
+                                          if (code != null)
+                                            await _lookupIsbn(code);
                                         },
-                                        icon: const Icon(Icons.camera_alt_rounded, size: 14),
-                                        label: const Text('Start ISBN Scanner', style: TextStyle(fontSize: 11)),
-                                        style: OutlinedButton.styleFrom(foregroundColor: DiiColors.blue, side: const BorderSide(color: DiiColors.blue)),
+                                        icon: const Icon(
+                                          Icons.camera_alt_rounded,
+                                          size: 14,
+                                        ),
+                                        label: const Text(
+                                          'Start ISBN Scanner',
+                                          style: TextStyle(fontSize: 11),
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: DiiColors.blue,
+                                          side: const BorderSide(
+                                            color: DiiColors.blue,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -1171,7 +1539,7 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                         ),
                         const SizedBox(height: 20),
 
-                        _sectionLabel('2. BOOK DETAILS (Auto-filled from ISBN)'),
+                        _sectionLabel('STEP 2 · REVIEW BOOK DETAILS'),
                         const SizedBox(height: 10),
 
                         // Cover + Title/Author
@@ -1179,19 +1547,44 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              width: 90, height: 130,
-                              decoration: BoxDecoration(color: DiiColors.blue.withValues(alpha: 0.05), borderRadius: BorderRadius.circular(8), border: Border.all(color: DiiColors.border)),
+                              width: 90,
+                              height: 130,
+                              decoration: BoxDecoration(
+                                color: DiiColors.blue.withValues(alpha: 0.05),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: DiiColors.border),
+                              ),
                               clipBehavior: Clip.antiAlias,
                               child: _cover.text.isNotEmpty
-                                  ? Image.network(_cover.text, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.menu_book_rounded, color: DiiColors.blue, size: 40))
-                                  : const Icon(Icons.menu_book_rounded, color: DiiColors.blue, size: 40),
+                                  ? Image.network(
+                                      _cover.text,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.menu_book_rounded,
+                                        color: DiiColors.blue,
+                                        size: 40,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.menu_book_rounded,
+                                      color: DiiColors.blue,
+                                      size: 40,
+                                    ),
                             ),
                             const SizedBox(width: 16),
                             Expanded(
                               child: Column(
                                 children: [
-                                  _field(_title, 'Title *', Icons.title_rounded),
-                                  _field(_author, 'Author *', Icons.person_outline_rounded),
+                                  _field(
+                                    _title,
+                                    'Title *',
+                                    Icons.title_rounded,
+                                  ),
+                                  _field(
+                                    _author,
+                                    'Author *',
+                                    Icons.person_outline_rounded,
+                                  ),
                                 ],
                               ),
                             ),
@@ -1201,9 +1594,15 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                         Row(
                           children: [
                             Expanded(
-                              child: _field(_isbn, 'ISBN', Icons.qr_code_rounded,
+                              child: _field(
+                                _isbn,
+                                'ISBN-10 / ISBN-13 (optional)',
+                                Icons.qr_code_rounded,
                                 suffix: IconButton(
-                                  icon: const Icon(Icons.qr_code_scanner_rounded, color: DiiColors.blue),
+                                  icon: const Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    color: DiiColors.blue,
+                                  ),
                                   onPressed: () async {
                                     final code = await _scanBarcode(_isbn);
                                     if (code != null) await _lookupIsbn(code);
@@ -1212,41 +1611,163 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                               ),
                             ),
                             const SizedBox(width: 12),
-                            Expanded(child: _field(_pages, 'Pages', Icons.description_outlined, numeric: true)),
+                            Expanded(
+                              child: _field(
+                                _pages,
+                                'Pages',
+                                Icons.description_outlined,
+                                numeric: true,
+                              ),
+                            ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'ISBN identifies the publisher’s edition. It is optional for older books or books without an ISBN; when entered, its check digit is verified.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: DiiColors.textSecondary,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         Row(
                           children: [
                             Expanded(
-                              child: _field(_code, 'Book Code *', Icons.tag_rounded,
+                              child: _field(
+                                _code,
+                                'DII Library Book Code (optional)',
+                                Icons.tag_rounded,
                                 suffix: IconButton(
-                                  icon: const Icon(Icons.qr_code_scanner_rounded, color: DiiColors.blue),
+                                  icon: const Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    color: DiiColors.blue,
+                                  ),
                                   onPressed: () => _scanBarcode(_code),
                                 ),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: DropdownButtonFormField<String?>(
-                                initialValue: _categoryId,
-                                decoration: const InputDecoration(labelText: 'Category', prefixIcon: Icon(Icons.category_outlined)),
-                                items: [
-                                  const DropdownMenuItem<String?>(value: null, child: Text('— Select —')),
-                                  ...widget.categories.map((c) => DropdownMenuItem<String?>(value: c.id, child: Text(c.name))),
-                                ],
-                                onChanged: (v) => setState(() => _categoryId = v),
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  maxHeight: 190,
+                                ),
+                                decoration: BoxDecoration(
+                                  border: Border.all(color: DiiColors.border),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    const Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        12,
+                                        9,
+                                        12,
+                                        4,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            Icons.category_outlined,
+                                            size: 18,
+                                            color: DiiColors.blue,
+                                          ),
+                                          SizedBox(width: 8),
+                                          Text(
+                                            'Courses / Programmes',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                          Spacer(),
+                                          Text(
+                                            'Select multiple',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: DiiColors.textSecondary,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const Divider(height: 1),
+                                    Expanded(
+                                      child: ListView(
+                                        padding: EdgeInsets.zero,
+                                        children: widget.categories
+                                            .map(
+                                              (c) => CheckboxListTile(
+                                                dense: true,
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                contentPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                    ),
+                                                title: Text(
+                                                  c.name,
+                                                  style: const TextStyle(
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                                value: _categoryIds.contains(
+                                                  c.id,
+                                                ),
+                                                activeColor: DiiColors.blue,
+                                                onChanged: (checked) =>
+                                                    setState(() {
+                                                      if (checked == true) {
+                                                        _categoryIds.add(c.id);
+                                                      } else {
+                                                        _categoryIds.remove(
+                                                          c.id,
+                                                        );
+                                                      }
+                                                    }),
+                                              ),
+                                            )
+                                            .toList(),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Text(
+                                        '${_categoryIds.length} course(s) selected',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: DiiColors.textSecondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'Library book code identifies this title in DII. Leave it empty and the system will generate a unique code automatically. It is not the ISBN and not the individual copy barcode.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: DiiColors.textSecondary,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
                         _field(_cover, 'Cover URL', Icons.image_outlined),
                         const SizedBox(height: 12),
                         _field(_pdf, 'PDF URL', Icons.picture_as_pdf_outlined),
 
                         const SizedBox(height: 20),
-                        _sectionLabel('3. COPY & BARCODE (Library Specific)'),
+                        _sectionLabel('STEP 3 · REGISTER PHYSICAL COPIES'),
                         const SizedBox(height: 10),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1255,21 +1776,48 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                               flex: 2,
                               child: Row(
                                 children: [
-                                  Expanded(child: _field(_total, 'Total Copies *', Icons.copy_rounded, numeric: true)),
+                                  Expanded(
+                                    child: _field(
+                                      _total,
+                                      'Total Copies *',
+                                      Icons.copy_rounded,
+                                      numeric: true,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
                             const SizedBox(width: 12),
                             Container(
                               padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(color: Colors.white, border: Border.all(color: DiiColors.border), borderRadius: BorderRadius.circular(8)),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                border: Border.all(color: DiiColors.border),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                               child: Column(
                                 children: [
-                                  SizedBox(
-                                    height: 40, width: 120,
-                                    child: CustomPaint(painter: _BarcodePainter(_code.text.isEmpty ? 'CS-001-01' : '${_code.text}-01')),
+                                  ValueListenableBuilder<int>(
+                                    valueListenable: _previewTick,
+                                    builder: (_, __, ___) => BarcodeWidget(
+                                      barcode: Barcode.code128(),
+                                      data:
+                                          '${_code.text.trim().isEmpty ? 'DII-NEW' : _code.text.trim().toUpperCase()}-001',
+                                      width: 160,
+                                      height: 42,
+                                      drawText: false,
+                                    ),
                                   ),
-                                  Text(_code.text.isEmpty ? 'CS-001-01' : '${_code.text}-01', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+                                  ValueListenableBuilder<int>(
+                                    valueListenable: _previewTick,
+                                    builder: (_, __, ___) => Text(
+                                      '${_code.text.trim().isEmpty ? 'DII-NEW (assigned on save)' : _code.text.trim().toUpperCase()}-001',
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -1283,22 +1831,57 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                       children: [
                         Container(
                           padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(color: DiiColors.blue.withValues(alpha: 0.02), borderRadius: BorderRadius.circular(12), border: Border.all(color: DiiColors.border)),
+                          decoration: BoxDecoration(
+                            color: DiiColors.blue.withValues(alpha: 0.02),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: DiiColors.border),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.info_outline_rounded, size: 16, color: DiiColors.blue),
+                                  const Icon(
+                                    Icons.info_outline_rounded,
+                                    size: 16,
+                                    color: DiiColors.blue,
+                                  ),
                                   const SizedBox(width: 6),
-                                  Text('How It Works?', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: DiiColors.blue)),
+                                  Text(
+                                    'How It Works?',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold,
+                                      color: DiiColors.blue,
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 12),
-                              _infoStep('1', 'Scan ISBN', 'Get book details (title, author, cover).', Icons.qr_code_scanner_rounded),
-                              _infoStep('2', 'System Check', 'System checks if book exists.', Icons.search_rounded),
-                              _infoStep('3', 'Generate Barcode', 'A unique library barcode is created.', Icons.qr_code_2_rounded),
-                              _infoStep('4', 'Save & Print', 'Save the book and print the label.', Icons.print_rounded),
+                              _infoStep(
+                                '1',
+                                'ISBN (optional)',
+                                'Looks up publisher edition details. The check digit is validated.',
+                                Icons.qr_code_scanner_rounded,
+                              ),
+                              _infoStep(
+                                '2',
+                                'Library book code',
+                                'Identifies the catalogue record inside DII. Auto-generated if left blank.',
+                                Icons.tag_rounded,
+                              ),
+                              _infoStep(
+                                '3',
+                                'Copy barcodes',
+                                'Each physical copy gets its own scannable Code 128 label.',
+                                Icons.qr_code_2_rounded,
+                              ),
+                              _infoStep(
+                                '4',
+                                'Save & label',
+                                'Save first, then use each generated copy ID on its own book.',
+                                Icons.print_rounded,
+                              ),
                             ],
                           ),
                         ),
@@ -1307,22 +1890,47 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(color: const Color(0xFFFFF7DB), borderRadius: BorderRadius.circular(12), border: Border.all(color: DiiColors.yellow.withValues(alpha: 0.7))),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF7DB),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: DiiColors.yellow.withValues(alpha: 0.7),
+                            ),
+                          ),
                           child: Column(
                             children: [
-                              Text('DII LIBRARY', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: DiiColors.blue)),
-                              const SizedBox(height: 8),
-                              SizedBox(
-                                height: 60,
-                                child: CustomPaint(
-                                  painter: _BarcodePainter(_code.text.isEmpty ? 'CS-001-01' : '${_code.text}-01'),
-                                  size: const Size(double.infinity, 60),
+                              Text(
+                                'DII LIBRARY',
+                                style: GoogleFonts.inter(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                  color: DiiColors.blue,
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              Text(
-                                _code.text.isEmpty ? 'CS-001-01' : '${_code.text}-01',
-                                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w800, color: DiiColors.blue, letterSpacing: 1),
+                              ValueListenableBuilder<int>(
+                                valueListenable: _previewTick,
+                                builder: (_, __, ___) => BarcodeWidget(
+                                  barcode: Barcode.code128(),
+                                  data:
+                                      '${_code.text.trim().isEmpty ? 'DII-NEW' : _code.text.trim().toUpperCase()}-001',
+                                  height: 60,
+                                  width: 260,
+                                  drawText: false,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              ValueListenableBuilder<int>(
+                                valueListenable: _previewTick,
+                                builder: (_, __, ___) => Text(
+                                  '${_code.text.trim().isEmpty ? 'DII-NEW (assigned on save)' : _code.text.trim().toUpperCase()}-001',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: DiiColors.blue,
+                                    letterSpacing: 1,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -1353,16 +1961,15 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                 ),
               ),
             ),
-    // ─── actions ───
+            // ─── actions ───
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: DiiColors.background,
                 borderRadius: const BorderRadius.vertical(
-                    bottom: Radius.circular(18)),
-                border: Border(
-                  top: BorderSide(color: DiiColors.border),
+                  bottom: Radius.circular(18),
                 ),
+                border: Border(top: BorderSide(color: DiiColors.border)),
               ),
               child: Row(
                 children: [
@@ -1381,9 +1988,12 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
                       onPressed: _saving ? null : _save,
                       icon: _saving
                           ? const SizedBox(
-                              width: 16, height: 16,
+                              width: 16,
+                              height: 16,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2.5, color: Colors.white),
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
                             )
                           : const Icon(Icons.save_rounded, size: 18),
                       label: Text(_isNew ? 'Create Book' : 'Save Changes'),
@@ -1402,7 +2012,8 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
     return Row(
       children: [
         Container(
-          width: 3, height: 14,
+          width: 3,
+          height: 14,
           decoration: BoxDecoration(
             color: DiiColors.yellow,
             borderRadius: BorderRadius.circular(2),
@@ -1422,7 +2033,6 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
     );
   }
 
-
   Widget _infoStep(String num, String title, String subtitle, IconData icon) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -1430,19 +2040,43 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 24, height: 24,
-            decoration: const BoxDecoration(color: DiiColors.blue, shape: BoxShape.circle),
+            width: 24,
+            height: 24,
+            decoration: const BoxDecoration(
+              color: DiiColors.blue,
+              shape: BoxShape.circle,
+            ),
             alignment: Alignment.center,
-            child: Text(num, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+            child: Text(
+              num,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle, style: const TextStyle(fontSize: 10.5, color: DiiColors.textSecondary, height: 1.3)),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    color: DiiColors.textSecondary,
+                    height: 1.3,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1451,8 +2085,13 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
     );
   }
 
-  Widget _field(TextEditingController ctl, String label, IconData icon,
-      {bool numeric = false, Widget? suffix}) {
+  Widget _field(
+    TextEditingController ctl,
+    String label,
+    IconData icon, {
+    bool numeric = false,
+    Widget? suffix,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
@@ -1466,47 +2105,4 @@ class _BookEditorDialogState extends State<_BookEditorDialog> {
       ),
     );
   }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// Live barcode preview — shows generated copy codes CS-001-01 …
-// ═══════════════════════════════════════════════════════════════
-
-
-class _BarcodePainter extends CustomPainter {
-  _BarcodePainter(this.code);
-  final String code;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black;
-    // deterministic: use character codes of the string
-    final bytes = code.codeUnits;
-    int x = 2;
-    int i = 0;
-    while (x < size.width - 2) {
-      final c = bytes[i % bytes.length];
-      final wide = (c + i) % 3 == 0;
-      final w = wide ? 3.0 : 1.5;
-      canvas.drawRect(
-        Rect.fromLTWH(x.toDouble(), 0, w, size.height - 10),
-        paint,
-      );
-      final gap = 1.5 + ((c + i) % 3).toDouble();
-      x += (w + gap).ceil();
-      i++;
-      if (i > 200) break;
-    }
-    final line = Paint()
-      ..color = Colors.black
-      ..strokeWidth = 1;
-    canvas.drawLine(
-      Offset(0, size.height - 6),
-      Offset(size.width, size.height - 6),
-      line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BarcodePainter old) => old.code != code;
 }

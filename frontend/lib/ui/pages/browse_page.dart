@@ -16,10 +16,16 @@ import '../components/book_card.dart';
 import '../layout/responsive_shell.dart';
 
 class BrowsePage extends StatefulWidget {
-  const BrowsePage({super.key, this.initialCategory, this.initialSearch});
+  const BrowsePage({
+    super.key,
+    this.initialCategory,
+    this.initialSearch,
+    this.initialAvailableOnly = false,
+  });
 
   final String? initialCategory;
   final String? initialSearch;
+  final bool initialAvailableOnly;
 
   @override
   State<BrowsePage> createState() => _BrowsePageState();
@@ -41,6 +47,7 @@ class _BrowsePageState extends State<BrowsePage> {
     super.initState();
     _selectedCategory = widget.initialCategory;
     _search = widget.initialSearch ?? '';
+    _availableOnly = widget.initialAvailableOnly;
     _searchCtrl.text = _search;
     _loadCategories();
   }
@@ -76,11 +83,7 @@ class _BrowsePageState extends State<BrowsePage> {
 
     return ResponsiveShell(
       currentRoute: DiiRoutes.browse,
-      child: SafeArea(
-        child: isPhone
-            ? _phoneLayout()
-            : _wideLayout(isTablet),
-      ),
+      child: SafeArea(child: isPhone ? _phoneLayout() : _wideLayout(isTablet)),
     );
   }
 
@@ -90,17 +93,15 @@ class _BrowsePageState extends State<BrowsePage> {
   Widget _wideLayout(bool isTablet) {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Center(
+      child: Align(
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1400),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ── filters sidebar ──
-              SizedBox(
-                width: isTablet ? 220 : 260,
-                child: _filterSidebar(),
-              ),
+              SizedBox(width: isTablet ? 220 : 260, child: _filterSidebar()),
               const SizedBox(width: 24),
               // ── main content ──
               Expanded(child: _mainContent()),
@@ -145,7 +146,8 @@ class _BrowsePageState extends State<BrowsePage> {
           child: Row(
             children: [
               Container(
-                width: 4, height: 22,
+                width: 4,
+                height: 22,
                 decoration: BoxDecoration(
                   color: DiiColors.yellow,
                   borderRadius: BorderRadius.circular(2),
@@ -188,8 +190,7 @@ class _BrowsePageState extends State<BrowsePage> {
               ),
               const SizedBox(height: 12),
               _categoryRadio(null, 'All Categories'),
-              for (final cat in _categories)
-                _categoryRadio(cat.id, cat.name),
+              for (final cat in _categories) _categoryRadio(cat.id, cat.name),
             ],
           ),
         ),
@@ -246,7 +247,8 @@ class _BrowsePageState extends State<BrowsePage> {
         child: Row(
           children: [
             Container(
-              width: 18, height: 18,
+              width: 18,
+              height: 18,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
@@ -257,7 +259,8 @@ class _BrowsePageState extends State<BrowsePage> {
               alignment: Alignment.center,
               child: active
                   ? Container(
-                      width: 9, height: 9,
+                      width: 9,
+                      height: 9,
                       decoration: const BoxDecoration(
                         color: DiiColors.blue,
                         shape: BoxShape.circle,
@@ -297,7 +300,8 @@ class _BrowsePageState extends State<BrowsePage> {
         child: Row(
           children: [
             Container(
-              width: 18, height: 18,
+              width: 18,
+              height: 18,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
@@ -308,7 +312,8 @@ class _BrowsePageState extends State<BrowsePage> {
               alignment: Alignment.center,
               child: active
                   ? Container(
-                      width: 9, height: 9,
+                      width: 9,
+                      height: 9,
                       decoration: const BoxDecoration(
                         color: DiiColors.blue,
                         shape: BoxShape.circle,
@@ -339,11 +344,7 @@ class _BrowsePageState extends State<BrowsePage> {
   Widget _mainContent() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _searchBar(),
-        const SizedBox(height: 20),
-        _grid(),
-      ],
+      children: [_searchBar(), const SizedBox(height: 20), _grid()],
     );
   }
 
@@ -397,18 +398,25 @@ class _BrowsePageState extends State<BrowsePage> {
         itemBuilder: (context, i) {
           if (i == 0) {
             final active = _selectedCategory == null;
-            return _chip('All', active,
-                () => setState(() {
-                      _selectedCategory = null;
-                      _page = 1;
-                    }));
+            return _chip(
+              'All',
+              active,
+              () => setState(() {
+                _selectedCategory = null;
+                _page = 1;
+              }),
+            );
           }
           final cat = _categories[i - 1];
           final active = _selectedCategory == cat.id;
-          return _chip(cat.name, active, () => setState(() {
-                _selectedCategory = cat.id;
-                _page = 1;
-              }));
+          return _chip(
+            cat.name,
+            active,
+            () => setState(() {
+              _selectedCategory = cat.id;
+              _page = 1;
+            }),
+          );
         },
       ),
     );
@@ -558,8 +566,8 @@ class _BrowsePageState extends State<BrowsePage> {
               itemBuilder: (context, i) => BookCard(
                 book: page.items[i],
                 width: double.infinity,
-                onTap: () => context
-                    .go('${DiiRoutes.bookDetails}/${page.items[i].id}'),
+                onTap: () =>
+                    context.go('${DiiRoutes.bookDetails}/${page.items[i].id}'),
               ),
             ),
             if (page.pages > 1) ...[
@@ -577,9 +585,7 @@ class _BrowsePageState extends State<BrowsePage> {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton(
-          onPressed: _page > 1
-              ? () => setState(() => _page = _page - 1)
-              : null,
+          onPressed: _page > 1 ? () => setState(() => _page = _page - 1) : null,
           icon: const Icon(Icons.chevron_left_rounded),
           color: DiiColors.blue,
         ),

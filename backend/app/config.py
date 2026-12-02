@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     upload_dir: str = "./uploads"
     cors_origins: str = "http://localhost:5050"
     groq_api_key: str = ""
+    librarian_signup_code: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

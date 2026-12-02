@@ -1,79 +1,25 @@
-# DII Digital Library — Auth Flow
+# DII Digital Library - Auth Flow
 
-## Login identifier
-Student number only (e.g. 240023001). Email auto-derived: <number>@dii.tj.
+## Student registration
+1. Student enters their official student number. The Flutter form automatically looks up a valid 6-12 digit number after a short pause; the button remains available as a manual retry.
+2. GET /auth/roster/{student_number} finds the official row in students_roster and returns the registered name, student number, email, department, course, year, photo URL, and whether an account already exists.
+3. The student confirms the displayed identity. A photo is shown when photo_url is available; otherwise the UI uses initials.
+4. Student creates and confirms a password (minimum 8 characters).
+5. POST /auth/signup accepts only student_number and password. The backend looks up the roster again and derives all identity/profile fields from that trusted row. It never trusts a name, course, department, year, or photo sent by the browser.
+6. Tokens are issued and the student is taken to the homepage.
 
-## Signup
-POST /auth/signup  {student_number, name, password, department?, year?}
-Backend:
-  1. Validate student_number format (6-12 digits)
-  2. email = student_number + '@dii.tj'
-  3. hash = bcrypt(password)
-  4. borrow_limit per role (student=3)
-  5. Insert users row
-  6. Issue tokens
-Response: {user, access_token, refresh_token}
+Unknown student numbers cannot register. Existing accounts must use Login. If the details are wrong, the student returns to the number step.
+
+## Student roster import
+CSV required columns: student_number,name,email. Optional columns: department,course,year,photo_url.
+Use docs/students_template.csv as the template. photo_url should be a stable HTTPS URL to the student's approved profile photo. Import/update with:
+cd backend && .venv/bin/python scripts/import_roster.py /path/to/students.csv
 
 ## Login
-POST /auth/login  {student_number, password}
-Backend:
-  1. Find user by student_number (deleted_at IS NULL)
-  2. Check status == 'active' else 403
-  3. Verify bcrypt
-  4. Update last_login_at
-  5. Issue tokens
-Response: same as signup
+POST /auth/login accepts student_number and password. Login checks active status and verifies the password hash.
 
 ## Tokens
-Access token:
-  - JWT HS256, signed with JWT_SECRET
-  - claims: sub=user_id, role, exp=now+30min
-  - Sent as Authorization: Bearer <token>
+Access token: JWT HS256, 30 minutes. Refresh token: random URL-safe token stored as SHA-256 hash, 30 days, rotated on refresh. Logout revokes the refresh token.
 
-Refresh token:
-  - Random 64-char URL-safe string
-  - Stored hashed (SHA-256) in refresh_tokens table
-  - expires_at = now + 30 days
-  - Rotated on every /auth/refresh call (old one revoked)
-
-## Refresh
-POST /auth/refresh  {refresh_token}
-Backend:
-  1. Hash token, find row
-  2. Check not revoked, not expired
-  3. Revoke old
-  4. Issue new access + new refresh
-  5. Return
-
-## Logout
-POST /auth/logout  {refresh_token}
-Backend: set revoked_at = now() on that token.
-
-## Middleware (FastAPI)
-def current_user(token = Depends(oauth2_scheme)):
-    payload = jwt.decode(token, JWT_SECRET, algorithms=['HS256'])
-    user = db.get(User, payload['sub'])
-    if not user or user.deleted_at or user.status != 'active':
-        raise HTTPException(401)
-    return user
-
-def require_role(*roles):
-    def dep(user = Depends(current_user)):
-        if user.role not in roles:
-            raise HTTPException(403)
-        return user
-    return dep
-
-## Flutter side
-- Store access + refresh in shared_preferences (mobile) or memory + httpOnly cookie (web better)
-- Before each request, if access exp < now+60s, refresh first
-- On 401 → try refresh once, retry; if refresh fails → logout and go to /login
-- On logout → call POST /auth/logout with refresh, clear storage
-
-## Security notes
-- Password min length 8
-- bcrypt cost factor 12
-- JWT_SECRET: 32 random bytes, base64, in .env (never commit)
-- Refresh tokens hashed, never stored plaintext
-- Rate limit /auth/login: 10/minute per IP
-- CORS: allow only the frontend origin
+## Staff registration
+Librarian registration remains separate and requires the configured staff invitation code.

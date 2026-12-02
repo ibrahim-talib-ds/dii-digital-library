@@ -13,19 +13,13 @@ class AuthRepository {
   /// Sign up a new student (student_number, name, password).
   Future<Result<User>> signup({
     required String studentNumber,
-    required String name,
     required String password,
-    String? department,
-    int? year,
   }) async {
     try {
-      final data = await _client.post('/auth/signup', body: {
-        'student_number': studentNumber,
-        'name': name,
-        'password': password,
-        if (department != null) 'department': department,
-        if (year != null) 'year': year,
-      });
+      final data = await _client.post(
+        '/auth/signup',
+        body: {'student_number': studentNumber, 'password': password},
+      );
       return await _storeAndReturnUser(data as Map<String, dynamic>);
     } on ApiException catch (e) {
       return Err(e);
@@ -36,17 +30,21 @@ class AuthRepository {
 
   /// Look up a student in the roster by student number.
   /// Returns a map with { student_number, name, email, department, year, has_account }
-  Future<Result<Map<String, dynamic>>> lookupRoster(String studentNumber) async {
+  Future<Result<Map<String, dynamic>>> lookupRoster(
+    String studentNumber,
+  ) async {
     try {
       final data = await _client.get('/auth/roster/$studentNumber');
       return Ok(data as Map<String, dynamic>);
     } on ApiException catch (e) {
       return Err(e);
     } catch (e) {
-      return Err(ApiException(
-        ApiErrorKind.network,
-        'Could not reach server. Check your connection.',
-      ));
+      return Err(
+        ApiException(
+          ApiErrorKind.network,
+          'Could not reach server. Check your connection.',
+        ),
+      );
     }
   }
 
@@ -55,15 +53,20 @@ class AuthRepository {
     required String staffNumber,
     required String name,
     required String password,
+    required String inviteCode,
     String? department,
   }) async {
     try {
-      final data = await _client.post('/auth/librarian-signup', body: {
-        'staff_number': staffNumber,
-        'name': name,
-        'password': password,
-        if (department != null) 'department': department,
-      });
+      final data = await _client.post(
+        '/auth/librarian-signup',
+        body: {
+          'staff_number': staffNumber,
+          'name': name,
+          'password': password,
+          'invite_code': inviteCode,
+          if (department != null) 'department': department,
+        },
+      );
       return await _storeAndReturnUser(data as Map<String, dynamic>);
     } on ApiException catch (e) {
       return Err(e);
@@ -78,10 +81,10 @@ class AuthRepository {
     required String password,
   }) async {
     try {
-      final data = await _client.post('/auth/login', body: {
-        'student_number': studentNumber,
-        'password': password,
-      });
+      final data = await _client.post(
+        '/auth/login',
+        body: {'student_number': studentNumber, 'password': password},
+      );
       return await _storeAndReturnUser(data as Map<String, dynamic>);
     } on ApiException catch (e) {
       return Err(e);
@@ -95,9 +98,10 @@ class AuthRepository {
   Future<Result<User>?> restoreSession() async {
     if (!_tokens.hasSession) return null;
     try {
-      final data = await _client.post('/auth/refresh', body: {
-        'refresh_token': _tokens.refreshToken,
-      });
+      final data = await _client.post(
+        '/auth/refresh',
+        body: {'refresh_token': _tokens.refreshToken},
+      );
       return await _storeAndReturnUser(data as Map<String, dynamic>);
     } on ApiException catch (e) {
       await _tokens.clear();
@@ -124,15 +128,11 @@ class AuthRepository {
 
   // ── helpers ─────────────────────────────────────────────────────
   Future<Result<User>> _storeAndReturnUser(Map<String, dynamic> data) async {
-    final access  = data['access_token'] as String;
+    final access = data['access_token'] as String;
     final refresh = data['refresh_token'] as String;
-    final user    = User.fromJson(data['user'] as Map<String, dynamic>);
+    final user = User.fromJson(data['user'] as Map<String, dynamic>);
 
-    await _tokens.save(
-      access: access,
-      refresh: refresh,
-      userId: user.id,
-    );
+    await _tokens.save(access: access, refresh: refresh, userId: user.id);
     return Ok(user);
   }
 }

@@ -1,136 +1,230 @@
-<div align="center">
-
-<img src="https://raw.githubusercontent.com/ibrahim-talib-ds/dii-digital-library/main/frontend/assets/images/dii_logo.png" alt="DII Library" width="140" />
-
 # DII Digital Library
 
-### A modern full-stack library management system for Dushanbe Innovation Institute
+A responsive digital library and circulation platform for Dushanbe Innovation Institute. The application supports students, librarians and administrators through one Flutter codebase for web and Android.
 
-Browse, request, and manage books — for students, librarians, and admins.
+## Features
 
-<br />
+### Students
+- Sign in using a student number and password.
+- Create an account only when their student number is present in the institute roster.
+- Search and browse books by title, author, ISBN, book code and category.
+- View availability and book details.
+- Request physical books, track active loans and review borrowing history.
+- Save books, read supported PDFs and receive live notifications.
+- Message library staff and use the optional Ibro_Ai assistant.
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org)
+### Librarians
+- Review, approve and reject borrowing requests.
+- Issue books to students and record returns.
+- Search all-time circulation history by student or book, including on-time and late returns; explicitly delete only records that staff choose to remove.
+- Manage book records, copy counts and per-copy barcode identifiers.
+- Search student records and manage blocked accounts where permitted.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-FFC107?style=for-the-badge)](LICENSE)
-[![Status](https://img.shields.io/badge/Status-Active-10B981?style=for-the-badge)]()
+### Administrators
+- Manage users and librarian accounts.
+- Block and unblock accounts.
+- Review library statistics, all-time circulation history, overdue loans and popular books.
 
-<br />
+## Technology
 
-[Features](#-features) · [Architecture](#-architecture) · [Quick Start](#-quick-start) · [API](#-api-reference) · [Team](#-team)
-
-</div>
-
----
-
-## 📖 Overview
-
-**DII Digital Library** replaces a paper-based workflow at Dushanbe Innovation Institute with a modern, responsive web application. Students browse and request books from a curated catalogue; librarians manage inventory and approve requests in real-time; admins oversee users, roles, and analytics.
-
-The system is built around **three principles**:
-
-- 🎯 **Simplicity** — students log in with a student number only, no email required
-- ⚡ **Real-time** — notifications, chat, and inventory updates sync instantly across clients
-- 🎨 **Design first** — a disciplined 3-color palette, responsive layouts, and a clean UX across mobile, tablet, and desktop
-
----
-
-## ✨ Features
-
-### 🎓 For Students
-
-| Feature | Description |
+| Layer | Technology |
 |---|---|
-| **Passwordless onboarding** | Login with your student number — the system auto-maps to `@dii.tj` |
-| **3-step signup** | Enter number → confirm identity → set password |
-| **Browse by category** | 6 categories with live book counts |
-| **Advanced search** | Filter by title, author, book code, or availability |
-| **Request physical copies** | Librarians get notified instantly |
-| **Read PDFs in-app** | Zoom, page navigation, dark mode |
-| **Save books** | Personal bookmark list |
-| **Loan tracking** | Active loans, due dates, overdue warnings |
-| **Real-time notifications** | Bell badge updates via SSE |
-| **Chat with librarian** | Reply to messages about specific requests |
+| Frontend | Flutter 3 / Dart |
+| State management | Provider / ChangeNotifier |
+| Navigation | go_router |
+| Backend | FastAPI / Python 3.12 |
+| Data layer | SQLModel / SQLAlchemy |
+| Database | PostgreSQL |
+| Schema migrations | Alembic |
+| Authentication | JWT access tokens + rotating refresh tokens |
+| Live notifications | Server-Sent Events |
+| Optional AI | Groq API |
 
-### 👨‍🏫 For Librarians
+## Project layout
 
-- **Approve or reject requests** — with custom loan duration (1–90 days)
-- **Message students** — in-app conversations tied to books
-- **Manage inventory** — add, edit, soft-delete with full metadata
-- **Receive returns** — inventory updates automatically
-- **View student profiles** — full borrow history at a glance
-- **Block / unblock students** — with one-click toggle
+```text
+DII_Library_v2/
+├── backend/
+│   ├── app/
+│   │   ├── auth/
+│   │   ├── models/
+│   │   ├── routers/
+│   │   └── schemas/
+│   ├── alembic/
+│   ├── Dockerfile
+│   └── pyproject.toml
+├── frontend/
+│   ├── lib/
+│   │   ├── core/
+│   │   ├── data/
+│   │   ├── router/
+│   │   ├── state/
+│   │   └── ui/
+│   └── test/
+├── docs/
+├── docker-compose.yml
+└── README.md
+```
 
-### 👨‍💼 For Admins
+## Responsive layout
 
-- **Complete user management** — filter by role, block, unblock
-- **Reports dashboard** — books, users, active loans, overdue, popular titles
-- **Roster management** — bulk pre-register students for signup
-- **Librarian self-signup** — staff can register with their own credentials
+The interface adapts to the available viewport width:
 
-### 🤖 AI Assistant — Ibro_Ai
+- **Phone and tablet:** below 1120 px; role-aware bottom navigation, compact top bar and touch-friendly page layouts.
+- **Desktop:** 1120 px and wider; full navigation and sidebar, wider content constraints and multi-column layouts.
 
-Powered by **Groq + Llama 3.3 70B**, available on every page via a floating button.
+The web manifest does not lock the device to portrait orientation, so tablets can rotate to landscape. Responsive breakpoint tests cover phone, tablet and desktop widths.
 
-- Answers library questions in natural language
-- Explains borrowing rules and availability
-- Suggests books by topic
-- Persists conversation history per user
+## Quick start with Docker
 
----
+Requirements: Docker Engine and Docker Compose.
 
-## 🏗️ Architecture
+1. Create the local environment file:
 
+   ```bash
+   cp backend/.env.example backend/.env
+   ```
 
-### 🧰 Tech Stack
+2. Edit `backend/.env`. Generate a unique signing secret with `python3 -c "import secrets; print(secrets.token_urlsafe(48))"` and paste it into `JWT_SECRET`. Set `LIBRARIAN_SIGNUP_CODE` to a separate private invitation value if librarian self-registration is required. Keep both values private.
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| **Frontend** | Flutter 3.47 Web | Single codebase for web + Android |
-| **State** | Provider + ChangeNotifier | Simple, low-ceremony state management |
-| **Routing** | go_router 18 | Declarative navigation with auth guards |
-| **Backend** | FastAPI 0.115 | Async, typed, self-documenting |
-| **ORM** | SQLModel | SQLAlchemy + Pydantic in one class |
-| **Migrations** | Alembic | Version-controlled schema |
-| **Database** | PostgreSQL 17 | Real SQL with joins, indexes, triggers |
-| **Auth** | JWT (access + refresh) | Stateless, web-safe |
-| **Passwords** | bcrypt (12 rounds) | Industry standard |
-| **Notifications** | Server-Sent Events | Real-time without polling |
-| **AI** | Groq + Llama 3.3 70B | Free tier, blazing fast |
-| **Deploy** | Fly.io + GitHub Pages | 100% free tier |
+3. Start PostgreSQL and the API:
 
----
+   ```bash
+   docker compose up --build -d
+   ```
 
-## 📁 Project Structure
+   The API applies Alembic migrations during startup.
 
+4. For a brand-new database, create the first administrator and import the student allowlist:
 
----
+   ```bash
+   docker compose exec backend python scripts/bootstrap_admin.py
+   # Prepare a CSV using docs/students_template.csv, then:
+   docker compose cp ./students.csv backend:/tmp/students.csv
+   docker compose exec backend python scripts/import_roster.py /tmp/students.csv
+   ```
 
-## 🚀 Quick Start
+   Skip this step if the database already has its administrator and student roster.
 
-### Prerequisites
+5. Start Flutter Web in another terminal:
 
-- **Python** 3.12 or newer
-- **PostgreSQL** 17
-- **Flutter** 3.47 or newer
-- *(Optional)* **Groq API key** — [get one free](https://console.groq.com/keys)
+   ```bash
+   cd frontend
+   flutter pub get
+   flutter run -d web-server --web-hostname 0.0.0.0 --web-port 5050 \
+     --dart-define=API_BASE=http://localhost:8002
+   ```
 
-### 1. Clone the repository
+6. Open:
+   - Frontend: http://localhost:5050
+   - API health: http://localhost:8002/health
+   - API documentation: http://localhost:8002/docs
+   - Adminer: http://localhost:8081
+
+The Compose PostgreSQL credentials are for local development only. Do not expose the database or Adminer publicly.
+
+## Run the backend without Docker
+
+Use an existing PostgreSQL database and configure `backend/.env` with its connection URL.
 
 ```bash
-git clone https://github.com/ibrahim-talib-ds/dii-digital-library.git
-cd dii-digital-library
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8002
+```
 
-Terminal 1
+The database URL must use the psycopg driver, for example:
 
-cd ~/Projects/DII_Library_v2/backend && source .venv/bin/activate && uvicorn app.main:app --host 0.0.0.0 --port 8002
+```text
+postgresql+psycopg://USER:PASSWORD@HOST:5432/dii_library
+```
 
-Terminal 2
+## Run the frontend
 
-cd ~/Projects/DII_Library_v2/frontend/build/web && python3 -m http.server 8080 --bind 0.0.0.0
+```bash
+cd frontend
+flutter pub get
+flutter run -d web-server --web-port 5050 \
+  --dart-define=API_BASE=http://localhost:8002
+```
 
+For an Android emulator, use `http://10.0.2.2:8002` as the API base URL. For a physical phone, use the computer's LAN IP address and ensure the API is reachable from the phone.
 
-http://localhost:8080
+Build a release APK:
+
+```bash
+flutter build apk --release \
+  --dart-define=API_BASE=https://YOUR_API_HOST
+```
+
+Build the web release:
+
+```bash
+flutter build web --release \
+  --dart-define=API_BASE=https://YOUR_API_HOST
+```
+
+## Website text selection and branding
+
+- All web pages are wrapped in Flutter's `SelectionArea`, so visible text can be highlighted and copied with the browser's normal copy shortcut (`Ctrl+C` / `Cmd+C`).
+- AI chat messages also provide a dedicated Copy action.
+- The transparent DII Library logo is in `frontend/assets/images/dii_library_logo.png` (dark text) and `dii_library_logo_light.png` (light text for dark backgrounds). SVG source files are alongside them; `dii_library_icon.png` is the standalone book mark.
+- Use the PNG variants on light/dark backgrounds without baking a background into the logo artwork.
+
+## Configuration
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Secret used to sign access tokens |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime (default 30) |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime (default 30) |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `UPLOAD_DIR` | Local upload directory |
+| `GROQ_API_KEY` | Optional AI and book-description generation |
+| `LIBRARIAN_SIGNUP_CODE` | Private invitation code required for librarian self-registration |
+
+If `LIBRARIAN_SIGNUP_CODE` is empty, public librarian registration is disabled. An administrator must configure the code and distribute it only to approved staff.
+
+## Quality checks
+
+Run these before submitting or releasing:
+
+```bash
+cd frontend
+flutter analyze
+flutter test
+```
+
+Backend syntax and import checks:
+
+```bash
+cd backend
+python -m compileall -q app alembic tests scripts
+python -m unittest discover -s tests -v
+alembic check
+python -c "from app.main import app; print(len(app.routes), 'routes loaded')"
+```
+
+The Flutter suite currently tests the three responsive breakpoints. A comprehensive automated backend integration suite and full role-based end-to-end test suite are still release tasks.
+
+## Deployment notes
+
+- `render.yaml` currently defines the static Flutter frontend only. Deploy the FastAPI service and PostgreSQL database separately, then set the Flutter build's `API_BASE` to the deployed API URL.
+- Set production secrets through the hosting provider's secret manager; never commit `backend/.env`.
+- Configure `CORS_ORIGINS` to the exact production frontend origin.
+- Use HTTPS for both frontend and API.
+- Configure durable object storage for user uploads before relying on local disk in a multi-instance production deployment.
+- Run `alembic upgrade head` as part of the backend release process.
+
+## Security notes
+
+- Student registration is restricted to pre-registered roster entries.
+- Librarian self-registration requires a server-side invitation code.
+- Passwords are hashed; refresh tokens are stored as hashes and rotated.
+- Role checks are enforced by backend dependencies, not only by frontend navigation.
+- The barcode lookup uses a bound SQL parameter. The PDF proxy requires authentication, accepts HTTPS only, rejects private-network hosts and caps the response size.
+- Do not use the sample Compose database credentials outside local development.

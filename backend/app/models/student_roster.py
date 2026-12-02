@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import Column, SmallInteger
@@ -12,5 +12,7 @@ class StudentRoster(SQLModel, table=True):
     name: str = Field(max_length=120)
     email: str = Field(max_length=120)
     department: Optional[str] = Field(default=None, max_length=120)
+    course: Optional[str] = Field(default=None, max_length=160)
     year: Optional[int] = Field(default=None, sa_column=Column(SmallInteger))
-    created_at: datetime = Field(default_factory=lambda: datetime.now())
+    photo_url: Optional[str] = Field(default=None, max_length=500)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))

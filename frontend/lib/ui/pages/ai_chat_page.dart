@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -42,10 +43,13 @@ class _AiChatPageState extends State<AiChatPage> {
 
     final api = context.read<ApiClient>();
     try {
-      final res = await api.post('/ai/chat', body: {
-        'message': text,
-        if (_conversationId != null) 'conversation_id': _conversationId,
-      });
+      final res = await api.post(
+        '/ai/chat',
+        body: {
+          'message': text,
+          if (_conversationId != null) 'conversation_id': _conversationId,
+        },
+      );
       if (!mounted) return;
       final reply = (res as Map<String, dynamic>)['reply'] as String? ?? '';
       final cid = res['conversation_id'] as String?;
@@ -91,11 +95,8 @@ class _AiChatPageState extends State<AiChatPage> {
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius:
-                      BorderRadius.circular(isPhone ? 0 : 14),
-                  border: isPhone
-                      ? null
-                      : Border.all(color: DiiColors.border),
+                  borderRadius: BorderRadius.circular(isPhone ? 0 : 14),
+                  border: isPhone ? null : Border.all(color: DiiColors.border),
                 ),
                 child: Column(
                   children: [
@@ -126,30 +127,38 @@ class _AiChatPageState extends State<AiChatPage> {
       child: Row(
         children: [
           Container(
-            width: 44, height: 44,
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
               color: DiiColors.yellow,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.auto_awesome_rounded,
-                color: DiiColors.blue, size: 24),
+            child: const Icon(
+              Icons.auto_awesome_rounded,
+              color: DiiColors.blue,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Ibro_Ai',
-                    style: GoogleFonts.interTight(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    )),
-                Text('Powered by Groq · AI Library Assistant',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.7),
-                      fontSize: 11.5,
-                    )),
+                Text(
+                  'DII Library Assistant',
+                  style: GoogleFonts.interTight(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(
+                  'Your personal DII Digital Library helper',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.7),
+                    fontSize: 11.5,
+                  ),
+                ),
               ],
             ),
           ),
@@ -196,27 +205,31 @@ class _AiChatPageState extends State<AiChatPage> {
         children: [
           const SizedBox(height: 20),
           Container(
-            width: 90, height: 90,
-            decoration: BoxDecoration(
-              color: DiiColors.yellow.withValues(alpha: 0.2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.auto_awesome_rounded,
-                color: DiiColors.blue, size: 44),
-          )
+                width: 90,
+                height: 90,
+                decoration: BoxDecoration(
+                  color: DiiColors.yellow.withValues(alpha: 0.2),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: DiiColors.blue,
+                  size: 44,
+                ),
+              )
               .animate()
               .fadeIn(duration: 400.ms)
               .scale(begin: const Offset(0.8, 0.8)),
           const SizedBox(height: 20),
-          Text('Hi! How can I help you?',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.interTight(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: DiiColors.blue,
-              ))
-              .animate(delay: 100.ms)
-              .fadeIn(),
+          Text(
+            'Hi! How can I help you?',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.interTight(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: DiiColors.blue,
+            ),
+          ).animate(delay: 100.ms).fadeIn(),
           const SizedBox(height: 8),
           const Text(
             'Ask me anything about the library, books, or borrowing.',
@@ -251,12 +264,14 @@ class _AiChatPageState extends State<AiChatPage> {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: DiiColors.border, width: 1.3),
           ),
-          child: Text(text,
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: DiiColors.textPrimary,
-              )),
+          child: Text(
+            text,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: DiiColors.textPrimary,
+            ),
+          ),
         ),
       ),
     );
@@ -267,66 +282,96 @@ class _AiChatPageState extends State<AiChatPage> {
     final bg = m.error
         ? DiiColors.danger
         : isMine
-            ? DiiColors.blue
-            : Colors.white;
+        ? DiiColors.blue
+        : Colors.white;
     final fg = isMine || m.error ? Colors.white : DiiColors.textPrimary;
-    final border = isMine || m.error ? null : Border.all(color: DiiColors.border);
+    final border = isMine || m.error
+        ? null
+        : Border.all(color: DiiColors.border);
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        constraints: const BoxConstraints(maxWidth: 620),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(16),
-          border: border,
-          boxShadow: isMine
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!isMine)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
+      child:
+          Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                constraints: const BoxConstraints(maxWidth: 620),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: border,
+                  boxShadow: isMine
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.auto_awesome_rounded,
-                        size: 14, color: DiiColors.blue),
-                    const SizedBox(width: 6),
-                    Text('Ibro_Ai',
-                        style: GoogleFonts.inter(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w900,
-                          color: DiiColors.blue,
-                          letterSpacing: 0.6,
-                        )),
+                    if (!isMine)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 14,
+                              color: DiiColors.blue,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'DII Library Assistant',
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                color: DiiColors.blue,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    SelectableText(
+                      m.body,
+                      style: GoogleFonts.inter(
+                        color: fg,
+                        fontSize: 14,
+                        height: 1.5,
+                      ),
+                    ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: IconButton(
+                        tooltip: 'Copy message',
+                        visualDensity: VisualDensity.compact,
+                        iconSize: 17,
+                        color: isMine
+                            ? Colors.white70
+                            : DiiColors.textSecondary,
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: m.body));
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Message copied'),
+                              duration: Duration(seconds: 1),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_rounded),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-            Text(
-              m.body,
-              style: GoogleFonts.inter(
-                color: fg,
-                fontSize: 14,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      )
-          .animate()
-          .fadeIn(duration: 250.ms)
-          .slideY(begin: 0.1, end: 0, curve: Curves.easeOut),
+              )
+              .animate()
+              .fadeIn(duration: 250.ms)
+              .slideY(begin: 0.1, end: 0, curve: Curves.easeOut),
     );
   }
 
@@ -345,19 +390,22 @@ class _AiChatPageState extends State<AiChatPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: 14, height: 14,
+              width: 14,
+              height: 14,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
                 color: DiiColors.blue.withValues(alpha: 0.6),
               ),
             ),
             const SizedBox(width: 10),
-            Text('Thinking...',
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  color: DiiColors.textSecondary,
-                  fontStyle: FontStyle.italic,
-                )),
+            Text(
+              'Thinking...',
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                color: DiiColors.textSecondary,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
           ],
         ),
       ),
@@ -388,8 +436,10 @@ class _AiChatPageState extends State<AiChatPage> {
                 filled: true,
                 fillColor: Colors.white,
                 isDense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(24),
                   borderSide: BorderSide(color: DiiColors.border),
@@ -407,15 +457,19 @@ class _AiChatPageState extends State<AiChatPage> {
           ),
           const SizedBox(width: 10),
           Container(
-            width: 48, height: 48,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: _busy ? DiiColors.textDisabled : DiiColors.blue,
               shape: BoxShape.circle,
             ),
             child: IconButton(
               onPressed: _busy ? null : _send,
-              icon: const Icon(Icons.send_rounded,
-                  color: Colors.white, size: 20),
+              icon: const Icon(
+                Icons.send_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
             ),
           ),
         ],

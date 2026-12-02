@@ -44,6 +44,18 @@ def summary(
         )
     ).one()
 
+    total_librarians = session.exec(
+        select(func.count()).select_from(User).where(
+            User.deleted_at.is_(None), User.role == UserRole.librarian
+        )
+    ).one()
+
+    total_admins = session.exec(
+        select(func.count()).select_from(User).where(
+            User.deleted_at.is_(None), User.role == UserRole.admin
+        )
+    ).one()
+
     active_loans = session.exec(
         select(func.count()).select_from(Borrowing).where(
             Borrowing.status == BorrowStatus.approved
@@ -79,6 +91,8 @@ def summary(
         "users": {
             "total": total_users,
             "students": total_students,
+            "librarians": total_librarians,
+            "admins": total_admins,
         },
         "loans": {
             "active": active_loans,

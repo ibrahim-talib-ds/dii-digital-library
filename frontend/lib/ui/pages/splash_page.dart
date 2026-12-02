@@ -51,41 +51,37 @@ class _SplashPageState extends State<SplashPage> {
             child: Center(
               child: SingleChildScrollView(
                 padding: EdgeInsets.symmetric(
-                    horizontal: isPhone ? 20 : 48, vertical: 32),
+                  horizontal: isPhone ? 20 : 48,
+                  vertical: 32,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 900),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 88, height: 88,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: DiiColors.yellow,
-                          borderRadius: BorderRadius.circular(22),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(18),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.35),
-                              blurRadius: 32,
-                              offset: const Offset(0, 14),
+                              color: Colors.black.withValues(alpha: 0.22),
+                              blurRadius: 28,
+                              offset: const Offset(0, 12),
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.menu_book_rounded,
-                            color: DiiColors.blue, size: 46),
-                      ),
-                      const SizedBox(height: 28),
-                      Text(
-                        'DII Digital Library',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.interTight(
-                          fontSize: isPhone ? 32 : 44,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          height: 1.05,
-                          letterSpacing: -1.2,
+                        child: Image.asset(
+                          'assets/images/digital_library.png',
+                          width: isPhone ? 250 : 330,
+                          fit: BoxFit.contain,
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 30),
                       Text(
                         'Dushanbe Innovation Institute',
                         textAlign: TextAlign.center,
@@ -99,7 +95,9 @@ class _SplashPageState extends State<SplashPage> {
                       SizedBox(height: isPhone ? 36 : 52),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 6),
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           border: Border.all(
                             color: Colors.white.withValues(alpha: 0.25),
@@ -225,7 +223,8 @@ class _RoleCardState extends State<_RoleCard> {
                   child: Column(
                     children: [
                       Container(
-                        width: 68, height: 68,
+                        width: 68,
+                        height: 68,
                         decoration: BoxDecoration(
                           color: DiiColors.blue,
                           borderRadius: BorderRadius.circular(18),
@@ -237,8 +236,11 @@ class _RoleCardState extends State<_RoleCard> {
                             ),
                           ],
                         ),
-                        child: Icon(widget.icon,
-                            color: DiiColors.yellow, size: 34),
+                        child: Icon(
+                          widget.icon,
+                          color: DiiColors.yellow,
+                          size: 34,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
@@ -273,14 +275,19 @@ class _RoleCardState extends State<_RoleCard> {
                           child: Row(
                             children: [
                               Container(
-                                width: 16, height: 16,
+                                width: 16,
+                                height: 16,
                                 decoration: BoxDecoration(
-                                  color: DiiColors.yellow
-                                      .withValues(alpha: 0.3),
+                                  color: DiiColors.yellow.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
-                                child: const Icon(Icons.check_rounded,
-                                    size: 11, color: DiiColors.blue),
+                                child: const Icon(
+                                  Icons.check_rounded,
+                                  size: 11,
+                                  color: DiiColors.blue,
+                                ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -299,7 +306,9 @@ class _RoleCardState extends State<_RoleCard> {
                       const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 20, vertical: 10),
+                          horizontal: 20,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
                           color: DiiColors.blue,
                           borderRadius: BorderRadius.circular(20),
@@ -316,8 +325,11 @@ class _RoleCardState extends State<_RoleCard> {
                               ),
                             ),
                             const SizedBox(width: 6),
-                            const Icon(Icons.arrow_forward_rounded,
-                                size: 14, color: DiiColors.yellow),
+                            const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 14,
+                              color: DiiColors.yellow,
+                            ),
                           ],
                         ),
                       ),

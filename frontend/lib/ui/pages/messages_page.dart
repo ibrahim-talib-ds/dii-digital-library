@@ -28,8 +28,7 @@ class _MessagesPageState extends State<MessagesPage> {
     final api = context.read<ApiClient>();
     _future = api.get('/messages/inbox').then((res) {
       final data = res as Map<String, dynamic>;
-      return (data['items'] as List<dynamic>)
-          .cast<Map<String, dynamic>>();
+      return (data['items'] as List<dynamic>).cast<Map<String, dynamic>>();
     });
   }
 
@@ -42,7 +41,8 @@ class _MessagesPageState extends State<MessagesPage> {
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isPhone ? 14 : 24),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 800),
               child: Column(
@@ -54,23 +54,34 @@ class _MessagesPageState extends State<MessagesPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Messages',
-                                style: GoogleFonts.interTight(
-                                  fontSize: isPhone ? 22 : 28,
-                                  fontWeight: FontWeight.w900,
-                                  color: DiiColors.textPrimary,
-                                  letterSpacing: -0.5,
-                                )),
+                            Text(
+                              'Messages',
+                              style: GoogleFonts.interTight(
+                                fontSize: isPhone ? 22 : 28,
+                                fontWeight: FontWeight.w900,
+                                color: DiiColors.textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
                             const SizedBox(height: 4),
-                            const Text('Conversations with staff and students',
-                                style: TextStyle(
-                                  color: DiiColors.textSecondary,
-                                  fontSize: 13,
-                                )),
+                            const Text(
+                              'Conversations with staff and students',
+                              style: TextStyle(
+                                color: DiiColors.textSecondary,
+                                fontSize: 13,
+                              ),
+                            ),
                           ],
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Start a conversation',
+                        onPressed: _startConversation,
+                        icon: const Icon(Icons.edit_square),
+                        color: DiiColors.blue,
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh messages',
                         onPressed: () => setState(_reload),
                         icon: const Icon(Icons.refresh_rounded),
                         color: DiiColors.blue,
@@ -108,6 +119,69 @@ class _MessagesPageState extends State<MessagesPage> {
     );
   }
 
+  Future<void> _startConversation() async {
+    try {
+      final api = context.read<ApiClient>();
+      final response = await api.get('/messages/contacts');
+      if (!mounted) return;
+      final contacts =
+          ((response as Map<String, dynamic>)['items'] as List<dynamic>)
+              .cast<Map<String, dynamic>>();
+      if (contacts.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No available contacts for your account.'),
+          ),
+        );
+        return;
+      }
+      final selected = await showDialog<Map<String, dynamic>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Start a conversation'),
+          content: SizedBox(
+            width: 420,
+            height: 360,
+            child: ListView.separated(
+              itemCount: contacts.length,
+              separatorBuilder: (_, __) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final contact = contacts[index];
+                final name = contact['name'] as String? ?? 'User';
+                final role = (contact['role'] as String? ?? 'user')
+                    .toUpperCase();
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: DiiColors.blue,
+                    child: Text(
+                      _initials(name),
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                  title: Text(name),
+                  subtitle: Text(role),
+                  onTap: () => Navigator.pop(dialogContext, contact),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || selected == null) return;
+      context.go('/chat/${selected['id']}');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not load contacts: $e')));
+    }
+  }
+
   Widget _conversation(Map<String, dynamic> row) {
     final partnerId = row['partner_id'] as String;
     final name = row['partner_name'] as String? ?? 'User';
@@ -136,7 +210,8 @@ class _MessagesPageState extends State<MessagesPage> {
           child: Row(
             children: [
               Container(
-                width: 46, height: 46,
+                width: 46,
+                height: 46,
                 decoration: const BoxDecoration(
                   color: DiiColors.blue,
                   shape: BoxShape.circle,
@@ -159,52 +234,64 @@ class _MessagesPageState extends State<MessagesPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.interTight(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w900,
-                                color: DiiColors.textPrimary,
-                              )),
-                        ),
-                        Text(role.toUpperCase(),
-                            style: GoogleFonts.inter(
-                              fontSize: 9.5,
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.interTight(
+                              fontSize: 14.5,
                               fontWeight: FontWeight.w900,
-                              color: DiiColors.blue,
-                              letterSpacing: 0.5,
-                            )),
+                              color: DiiColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          role.toUpperCase(),
+                          style: GoogleFonts.inter(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: DiiColors.blue,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 3),
-                    Text(lastBody,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: DiiColors.textSecondary
-                              .withValues(alpha: unread > 0 ? 1 : 0.8),
-                          fontWeight:
-                              unread > 0 ? FontWeight.w600 : FontWeight.w400,
-                        )),
+                    Text(
+                      lastBody,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: DiiColors.textSecondary.withValues(
+                          alpha: unread > 0 ? 1 : 0.8,
+                        ),
+                        fontWeight: unread > 0
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                    ),
                   ],
                 ),
               ),
               if (unread > 0)
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: DiiColors.yellow,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Text('$unread',
-                      style: GoogleFonts.inter(
-                        color: DiiColors.blue,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                      )),
+                  child: Text(
+                    '$unread',
+                    style: GoogleFonts.inter(
+                      color: DiiColors.blue,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -214,26 +301,33 @@ class _MessagesPageState extends State<MessagesPage> {
   }
 
   Widget _empty() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.chat_bubble_outline_rounded,
-                size: 64, color: DiiColors.blue.withValues(alpha: 0.3)),
-            const SizedBox(height: 16),
-            Text('No messages yet',
-                style: GoogleFonts.interTight(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.blue,
-                )),
-            const SizedBox(height: 6),
-            const Text('Messages from librarians will appear here',
-                style: TextStyle(color: DiiColors.textSecondary)),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.chat_bubble_outline_rounded,
+          size: 64,
+          color: DiiColors.blue.withValues(alpha: 0.3),
         ),
-      );
+        const SizedBox(height: 16),
+        Text(
+          'No messages yet',
+          style: GoogleFonts.interTight(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.blue,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Your conversations with students and library staff will appear here',
+          style: TextStyle(color: DiiColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 
   String _initials(String name) {
     final p = name.trim().split(RegExp(r'\s+'));

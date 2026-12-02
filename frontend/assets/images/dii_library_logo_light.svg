@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+<defs><linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2879D8"/><stop offset="1" stop-color="#102A56"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#F0C15B"/><stop offset="1" stop-color="#C88C24"/></linearGradient></defs>
+<path d="M205 74 C145 35 75 42 28 69 L28 280 C92 249 151 259 205 300 C259 259 318 249 382 280 L382 69 C335 42 265 35 205 74Z" fill="url(#blue)"/>
+<path d="M205 99 C153 65 97 67 57 88 L57 241 C113 221 159 235 205 267Z" fill="#F8FBFF"/><path d="M205 99 C257 65 313 67 353 88 L353 241 C297 221 251 235 205 267Z" fill="#EAF2FC"/><path d="M205 100 V267" stroke="#D6E3F5" stroke-width="8" stroke-linecap="round"/>
+<path d="M79 125 C119 111 157 121 181 136 M79 161 C119 147 157 157 181 172 M229 136 C253 121 291 111 331 125 M229 172 C253 157 291 147 331 161" fill="none" stroke="#8BAAD1" stroke-width="8" stroke-linecap="round"/>
+<path d="M205 267 C151 226 92 219 28 248 L28 280 C92 249 151 259 205 300 C259 259 318 249 382 280 L382 248 C318 219 259 226 205 267Z" fill="url(#gold)"/>
+<rect x="184" y="26" width="42" height="42" rx="9" fill="url(#gold)"/><rect x="239" y="7" width="30" height="30" rx="7" fill="#2879D8"/><rect x="148" y="46" width="22" height="22" rx="5" fill="#2879D8"/>
+<text x="438" y="222" font-family="Inter, Arial, sans-serif" font-size="176" font-weight="800" letter-spacing="-8" fill="#FFFFFF">DII</text><path d="M445 270 H1108" stroke="url(#gold)" stroke-width="9" stroke-linecap="round"/><text x="446" y="346" font-family="Inter, Arial, sans-serif" font-size="54" font-weight="700" letter-spacing="9" fill="#F0C15B">DIGITAL LIBRARY</text></svg>

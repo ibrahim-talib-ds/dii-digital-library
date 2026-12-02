@@ -22,8 +22,7 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs =
-      TabController(length: 2, vsync: this);
+  late final TabController _tabs = TabController(length: 2, vsync: this);
 
   bool get _isLibrarian => widget.role == 'librarian';
 
@@ -50,8 +49,9 @@ class _LoginPageState extends State<LoginPage>
                   width: double.infinity,
                   decoration: const BoxDecoration(
                     color: Colors.white,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(28)),
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
                   ),
                   padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
                   child: _formArea(),
@@ -72,8 +72,10 @@ class _LoginPageState extends State<LoginPage>
             flex: 5,
             child: Center(
               child: SingleChildScrollView(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 56, vertical: 32),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 56,
+                  vertical: 32,
+                ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
                   child: _formArea(),
@@ -124,34 +126,19 @@ class _LoginPageState extends State<LoginPage>
                 child: Row(
                   children: [
                     Container(
-                      width: 46, height: 46,
-                      decoration: BoxDecoration(
-                        color: DiiColors.yellow,
-                        borderRadius: BorderRadius.circular(13),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
                       ),
-                      child: const Icon(Icons.menu_book_rounded,
-                          color: DiiColors.blue, size: 26),
-                    ),
-                    const SizedBox(width: 12),
-                    RichText(
-                      text: TextSpan(children: [
-                        TextSpan(
-                          text: 'DII ',
-                          style: GoogleFonts.interTight(
-                            fontWeight: FontWeight.w900,
-                            color: Colors.white,
-                            fontSize: 22,
-                          ),
-                        ),
-                        TextSpan(
-                          text: 'Library',
-                          style: GoogleFonts.interTight(
-                            fontWeight: FontWeight.w900,
-                            color: DiiColors.yellow,
-                            fontSize: 22,
-                          ),
-                        ),
-                      ]),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Image.asset(
+                        'assets/images/digital_library.png',
+                        width: 250,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ],
                 ),
@@ -162,7 +149,9 @@ class _LoginPageState extends State<LoginPage>
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 5),
+                      horizontal: 12,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: DiiColors.yellow.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(20),
@@ -171,9 +160,7 @@ class _LoginPageState extends State<LoginPage>
                       ),
                     ),
                     child: Text(
-                      _isLibrarian
-                          ? 'LIBRARIAN ACCESS'
-                          : 'STUDENT ACCESS',
+                      _isLibrarian ? 'LIBRARIAN ACCESS' : 'STUDENT ACCESS',
                       style: GoogleFonts.inter(
                         color: DiiColors.yellow,
                         fontSize: 10,
@@ -185,8 +172,8 @@ class _LoginPageState extends State<LoginPage>
                   const SizedBox(height: 18),
                   Text(
                     _isLibrarian
-                        ? 'Manage the library\\nfrom one place.'
-                        : 'Your entire library,\\nin one place.',
+                        ? 'Manage the library\nfrom one place.'
+                        : 'Your entire library,\nin one place.',
                     style: GoogleFonts.interTight(
                       fontSize: 40,
                       fontWeight: FontWeight.w900,
@@ -239,37 +226,19 @@ class _LoginPageState extends State<LoginPage>
           InkWell(
             onTap: () => context.go(DiiRoutes.splash),
             child: Container(
-              width: 64, height: 64,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: DiiColors.yellow,
-                borderRadius: BorderRadius.circular(16),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: const Icon(Icons.menu_book_rounded,
-                  color: DiiColors.blue, size: 34),
+              child: Image.asset(
+                'assets/images/digital_library.png',
+                width: 245,
+                fit: BoxFit.contain,
+              ),
             ),
           ),
           const SizedBox(height: 16),
-          RichText(
-            textAlign: TextAlign.center,
-            text: TextSpan(children: [
-              TextSpan(
-                text: 'DII ',
-                style: GoogleFonts.interTight(
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                  fontSize: 26,
-                ),
-              ),
-              TextSpan(
-                text: 'Library',
-                style: GoogleFonts.interTight(
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.yellow,
-                  fontSize: 26,
-                ),
-              ),
-            ]),
-          ),
           const SizedBox(height: 6),
           Text(
             _isLibrarian ? 'Librarian sign in' : 'Student sign in',
@@ -429,9 +398,9 @@ class _LoginFormState extends State<_LoginForm> {
     }
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m), backgroundColor: DiiColors.danger),
-      );
+  void _snack(String m) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(m), backgroundColor: DiiColors.danger));
 
   @override
   Widget build(BuildContext context) {
@@ -442,8 +411,7 @@ class _LoginFormState extends State<_LoginForm> {
           controller: _num,
           keyboardType: TextInputType.number,
           decoration: InputDecoration(
-            labelText:
-                widget.isLibrarian ? 'Staff ID' : 'Student number',
+            labelText: widget.isLibrarian ? 'Staff ID' : 'Student number',
             hintText: '240023001',
             prefixIcon: const Icon(Icons.badge_outlined),
           ),
@@ -457,9 +425,11 @@ class _LoginFormState extends State<_LoginForm> {
             labelText: 'Password',
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
-              icon: Icon(_obscure
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined),
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
               onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
@@ -471,9 +441,12 @@ class _LoginFormState extends State<_LoginForm> {
             onPressed: _busy ? null : _submit,
             icon: _busy
                 ? const SizedBox(
-                    width: 18, height: 18,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.login_rounded, size: 18),
             label: const Text('Sign In'),
@@ -485,14 +458,15 @@ class _LoginFormState extends State<_LoginForm> {
           decoration: BoxDecoration(
             color: DiiColors.blue.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: DiiColors.blue.withValues(alpha: 0.15),
-            ),
+            border: Border.all(color: DiiColors.blue.withValues(alpha: 0.15)),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: DiiColors.blue.withValues(alpha: 0.7)),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: DiiColors.blue.withValues(alpha: 0.7),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -533,17 +507,32 @@ class _SignupFlowState extends State<_SignupFlow> {
   bool _busy = false;
   _Step _step = _Step.number;
   Map<String, dynamic>? _roster;
+  Timer? _lookupTimer;
+  String? _lastLookupNumber;
 
   @override
   void dispose() {
+    _lookupTimer?.cancel();
     _num.dispose();
     _pw.dispose();
     _pw2.dispose();
     super.dispose();
   }
 
+  void _scheduleLookup(String value) {
+    _lookupTimer?.cancel();
+    _roster = null;
+    _lastLookupNumber = null;
+    final n = value.trim();
+    if (!RegExp(r'^\d{6,12}$').hasMatch(n)) return;
+    _lookupTimer = Timer(const Duration(milliseconds: 550), () {
+      if (mounted && _step == _Step.number) _lookup();
+    });
+  }
+
   Future<void> _lookup() async {
     final n = _num.text.trim();
+    if (_lastLookupNumber == n && _roster != null) return;
     if (!RegExp(r'^\d{6,12}$').hasMatch(n)) {
       _snack('Student number must be 6-12 digits');
       return;
@@ -551,9 +540,14 @@ class _SignupFlowState extends State<_SignupFlow> {
     setState(() => _busy = true);
     try {
       final repo = context.read<AuthRepository>();
-      final res =
-          await repo.lookupRoster(n).timeout(const Duration(seconds: 15));
+      final res = await repo
+          .lookupRoster(n)
+          .timeout(const Duration(seconds: 15));
       if (!mounted) return;
+      if (_num.text.trim() != n) {
+        setState(() => _busy = false);
+        return;
+      }
       setState(() => _busy = false);
       switch (res) {
         case Ok(:final data):
@@ -563,6 +557,7 @@ class _SignupFlowState extends State<_SignupFlow> {
           }
           setState(() {
             _roster = data;
+            _lastLookupNumber = n;
             _step = _Step.confirm;
           });
         case Err(:final error):
@@ -589,11 +584,7 @@ class _SignupFlowState extends State<_SignupFlow> {
 
     setState(() => _busy = true);
     final auth = context.read<AuthState>();
-    final ok = await auth.signup(
-      studentNumber: _num.text.trim(),
-      name: _roster!['name'] as String,
-      password: p,
-    );
+    final ok = await auth.signup(studentNumber: _num.text.trim(), password: p);
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
@@ -603,9 +594,9 @@ class _SignupFlowState extends State<_SignupFlow> {
     }
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(m), backgroundColor: DiiColors.danger),
-      );
+  void _snack(String m) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(m), backgroundColor: DiiColors.danger));
 
   @override
   Widget build(BuildContext context) {
@@ -624,15 +615,17 @@ class _SignupFlowState extends State<_SignupFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Create Librarian Account',
-            style: GoogleFonts.interTight(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textPrimary,
-            )),
+        Text(
+          'Create Librarian Account',
+          style: GoogleFonts.interTight(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textPrimary,
+          ),
+        ),
         const SizedBox(height: 4),
         const Text(
-          'Register yourself as a librarian to manage the library.',
+          'Approved staff can register with an invitation code from the administrator.',
           style: TextStyle(
             fontSize: 12.5,
             color: DiiColors.textSecondary,
@@ -649,6 +642,7 @@ class _SignupFlowState extends State<_SignupFlow> {
     final staffNum = TextEditingController();
     final name = TextEditingController();
     final dept = TextEditingController();
+    final invite = TextEditingController();
     final p1 = TextEditingController();
     final p2 = TextEditingController();
     bool obscure = true;
@@ -684,15 +678,26 @@ class _SignupFlowState extends State<_SignupFlow> {
           ),
           const SizedBox(height: 10),
           TextField(
+            controller: invite,
+            obscureText: true,
+            decoration: const InputDecoration(
+              labelText: 'Staff invitation code',
+              prefixIcon: Icon(Icons.vpn_key_outlined),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
             controller: p1,
             obscureText: obscure,
             decoration: InputDecoration(
               labelText: 'Password (min 8)',
               prefixIcon: const Icon(Icons.lock_outline_rounded),
               suffixIcon: IconButton(
-                icon: Icon(obscure
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined),
+                icon: Icon(
+                  obscure
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                ),
                 onPressed: () => setInner(() => obscure = !obscure),
               ),
             ),
@@ -717,12 +722,17 @@ class _SignupFlowState extends State<_SignupFlow> {
                       final nm = name.text.trim();
                       final pw = p1.text;
                       final pw2 = p2.text;
+                      final inviteCode = invite.text.trim();
                       if (sn.length < 4) {
                         _snack('Staff ID must be at least 4 characters');
                         return;
                       }
                       if (nm.length < 2) {
                         _snack('Enter your full name');
+                        return;
+                      }
+                      if (inviteCode.isEmpty) {
+                        _snack('Enter the staff invitation code');
                         return;
                       }
                       if (pw.length < 8) {
@@ -741,6 +751,7 @@ class _SignupFlowState extends State<_SignupFlow> {
                         staffNumber: sn,
                         name: nm,
                         password: pw,
+                        inviteCode: inviteCode,
                         department: dept.text.trim().isEmpty
                             ? null
                             : dept.text.trim(),
@@ -759,9 +770,12 @@ class _SignupFlowState extends State<_SignupFlow> {
                     },
               icon: busy
                   ? const SizedBox(
-                      width: 18, height: 18,
+                      width: 18,
+                      height: 18,
                       child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: Colors.white),
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
                     )
                   : const Icon(Icons.person_add_rounded, size: 18),
               label: const Text('Create Librarian Account'),
@@ -776,12 +790,14 @@ class _SignupFlowState extends State<_SignupFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Look up your account',
-            style: GoogleFonts.interTight(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textPrimary,
-            )),
+        Text(
+          'Look up your account',
+          style: GoogleFonts.interTight(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textPrimary,
+          ),
+        ),
         const SizedBox(height: 4),
         const Text(
           'Enter your student number — we will find your details.',
@@ -795,6 +811,7 @@ class _SignupFlowState extends State<_SignupFlow> {
         TextField(
           controller: _num,
           keyboardType: TextInputType.number,
+          onChanged: _scheduleLookup,
           onSubmitted: (_) => _lookup(),
           decoration: const InputDecoration(
             labelText: 'Student number',
@@ -809,9 +826,12 @@ class _SignupFlowState extends State<_SignupFlow> {
             onPressed: _busy ? null : _lookup,
             icon: _busy
                 ? const SizedBox(
-                    width: 18, height: 18,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.search_rounded, size: 18),
             label: const Text('Look Up My Account'),
@@ -823,14 +843,15 @@ class _SignupFlowState extends State<_SignupFlow> {
           decoration: BoxDecoration(
             color: DiiColors.blue.withValues(alpha: 0.05),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: DiiColors.blue.withValues(alpha: 0.15),
-            ),
+            border: Border.all(color: DiiColors.blue.withValues(alpha: 0.15)),
           ),
           child: Row(
             children: [
-              Icon(Icons.info_outline_rounded,
-                  size: 16, color: DiiColors.blue.withValues(alpha: 0.7)),
+              Icon(
+                Icons.info_outline_rounded,
+                size: 16,
+                color: DiiColors.blue.withValues(alpha: 0.7),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -854,19 +875,18 @@ class _SignupFlowState extends State<_SignupFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Confirm your details',
-            style: GoogleFonts.interTight(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textPrimary,
-            )),
+        Text(
+          'Confirm your details',
+          style: GoogleFonts.interTight(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textPrimary,
+          ),
+        ),
         const SizedBox(height: 4),
         const Text(
           'We found your record. Please confirm below.',
-          style: TextStyle(
-            fontSize: 12.5,
-            color: DiiColors.textSecondary,
-          ),
+          style: TextStyle(fontSize: 12.5, color: DiiColors.textSecondary),
         ),
         const SizedBox(height: 16),
         Container(
@@ -882,38 +902,64 @@ class _SignupFlowState extends State<_SignupFlow> {
               Row(
                 children: [
                   Container(
-                    width: 52, height: 52,
+                    width: 52,
+                    height: 52,
                     decoration: const BoxDecoration(
                       color: DiiColors.blue,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      _initials(r['name'] as String),
-                      style: GoogleFonts.inter(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 17,
-                      ),
-                    ),
+                    child:
+                        (r['photo_url'] is String &&
+                            (r['photo_url'] as String).isNotEmpty)
+                        ? ClipOval(
+                            child: Image.network(
+                              r['photo_url'] as String,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Center(
+                                child: Text(
+                                  _initials(r['name'] as String),
+                                  style: GoogleFonts.inter(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 17,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : Text(
+                            _initials(r['name'] as String),
+                            style: GoogleFonts.inter(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 17,
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(r['name'] as String,
-                            style: GoogleFonts.interTight(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w900,
-                              color: DiiColors.textPrimary,
-                            )),
-                        Text(r['student_number'] as String,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: DiiColors.textSecondary,
-                              fontWeight: FontWeight.w600,
-                            )),
+                        Text(
+                          r['name'] as String,
+                          style: GoogleFonts.interTight(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            color: DiiColors.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          r['student_number'] as String,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: DiiColors.textSecondary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -921,16 +967,29 @@ class _SignupFlowState extends State<_SignupFlow> {
               ),
               const SizedBox(height: 14),
               Divider(
-                  height: 1,
-                  color: DiiColors.border.withValues(alpha: 0.6)),
+                height: 1,
+                color: DiiColors.border.withValues(alpha: 0.6),
+              ),
               const SizedBox(height: 12),
               _row(Icons.email_outlined, 'Email', r['email'] as String),
               const SizedBox(height: 8),
-              _row(Icons.school_outlined, 'Department',
-                  (r['department'] ?? '—') as String),
+              _row(
+                Icons.school_outlined,
+                'Department',
+                (r['department'] ?? '—') as String,
+              ),
               const SizedBox(height: 8),
-              _row(Icons.timeline_rounded, 'Year',
-                  r['year'] == null ? '—' : 'Year ${r['year']}'),
+              _row(
+                Icons.menu_book_outlined,
+                'Course',
+                (r['course'] ?? '—') as String,
+              ),
+              const SizedBox(height: 8),
+              _row(
+                Icons.timeline_rounded,
+                'Year',
+                r['year'] == null ? '—' : 'Year ${r['year']}',
+              ),
             ],
           ),
         ),
@@ -962,12 +1021,14 @@ class _SignupFlowState extends State<_SignupFlow> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Set your password',
-            style: GoogleFonts.interTight(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: DiiColors.textPrimary,
-            )),
+        Text(
+          'Set your password',
+          style: GoogleFonts.interTight(
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.textPrimary,
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           'For ${_roster!['email']}',
@@ -984,9 +1045,11 @@ class _SignupFlowState extends State<_SignupFlow> {
             labelText: 'Password (min 8)',
             prefixIcon: const Icon(Icons.lock_outline_rounded),
             suffixIcon: IconButton(
-              icon: Icon(_obscure
-                  ? Icons.visibility_off_outlined
-                  : Icons.visibility_outlined),
+              icon: Icon(
+                _obscure
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined,
+              ),
               onPressed: () => setState(() => _obscure = !_obscure),
             ),
           ),
@@ -1008,9 +1071,12 @@ class _SignupFlowState extends State<_SignupFlow> {
             onPressed: _busy ? null : _create,
             icon: _busy
                 ? const SizedBox(
-                    width: 18, height: 18,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: Colors.white),
+                      strokeWidth: 2.5,
+                      color: Colors.white,
+                    ),
                   )
                 : const Icon(Icons.person_add_rounded, size: 18),
             label: const Text('Create Account'),

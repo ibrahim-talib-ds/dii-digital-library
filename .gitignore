@@ -30,7 +30,6 @@ frontend/.flutter-plugins
 frontend/.flutter-plugins-dependencies
 frontend/build/
 frontend/.packages
-frontend/pubspec.lock
 
 # ═══════════════════════════════════════════════════════════
 # IDE
@@ -61,3 +60,19 @@ Thumbs.db
 *.mov
 *.zip
 *.tar.gz
+
+# Runtime uploads
+backend/uploads/
+
+# Environment secrets (keep the example template tracked)
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Local database dumps, runtime logs and process state
+/backups/
+/logs/
+/.run/

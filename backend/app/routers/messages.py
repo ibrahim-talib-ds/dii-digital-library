@@ -8,7 +8,7 @@ from sqlmodel import Session, select, or_
 
 from app.database import get_session
 from app.models import User, Message, Notification
-from app.models.enums import NotificationType
+from app.models.enums import NotificationType, UserRole
 from app.auth.deps import CurrentUser
 
 
@@ -22,6 +22,35 @@ class MessageIn(BaseModel):
     related_type: Optional[str] = None
 
 
+@router.get("/contacts")
+def contacts(
+    session: Annotated[Session, Depends(get_session)],
+    user: CurrentUser,
+):
+    """Return role-appropriate people the current user may message."""
+    if user.role == UserRole.student:
+        allowed_roles = [UserRole.librarian, UserRole.admin]
+    elif user.role in (UserRole.librarian, UserRole.admin):
+        allowed_roles = [UserRole.student]
+    else:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Messaging is not available")
+
+    rows = session.exec(
+        select(User)
+        .where(
+            User.role.in_(allowed_roles),
+            User.status == "active",
+            User.deleted_at.is_(None),
+        )
+        .order_by(User.name)
+        .limit(200)
+    ).all()
+    return {"items": [
+        {"id": str(person.id), "name": person.name, "role": person.role.value}
+        for person in rows
+    ]}
+
+
 @router.get("/inbox")
 def inbox(
     session: Annotated[Session, Depends(get_session)],
@@ -33,7 +62,9 @@ def inbox(
         .where(or_(
             Message.sender_id == user.id,
             Message.recipient_id == user.id,
-        ))
+        ),
+        or_(Message.related_type.is_(None), Message.related_type != "ai_chat"),
+    )
         .order_by(Message.created_at.desc())
     ).all()
 
@@ -73,11 +104,22 @@ def thread(
         .order_by(Message.created_at.asc())
     ).all()
 
-    # mark unread as read
+    # Mark incoming messages and their matching bell notifications as read.
     for m in rows:
         if m.recipient_id == user.id and not m.read:
             m.read = True
             session.add(m)
+    message_notifications = session.exec(
+        select(Notification).where(
+            Notification.user_id == user.id,
+            Notification.related_type == "message",
+            Notification.related_id == partner_id,
+            Notification.read == False,
+        )
+    ).all()
+    for notification in message_notifications:
+        notification.read = True
+        session.add(notification)
     session.commit()
 
     partner = session.get(User, partner_id)
@@ -108,8 +150,15 @@ def send_message(
     user: CurrentUser,
 ):
     recipient = session.get(User, body.recipient_id)
-    if not recipient or recipient.deleted_at is not None:
+    if not recipient or recipient.deleted_at is not None or recipient.status != "active":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Recipient not found")
+
+    allowed = (
+        (user.role == UserRole.student and recipient.role in (UserRole.librarian, UserRole.admin))
+        or (user.role in (UserRole.librarian, UserRole.admin) and recipient.role == UserRole.student)
+    )
+    if not allowed:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot message this account")
 
     if recipient.id == user.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot message yourself")
@@ -149,6 +198,10 @@ def unread_count(
 ):
     rows = session.exec(
         select(Message)
-        .where(Message.recipient_id == user.id, Message.read == False)
+        .where(
+            Message.recipient_id == user.id,
+            Message.read == False,
+            or_(Message.related_type.is_(None), Message.related_type != "ai_chat"),
+        )
     ).all()
     return {"count": len(rows)}

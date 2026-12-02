@@ -10,11 +10,9 @@ import '../data/repositories/auth_repository.dart';
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthState extends ChangeNotifier {
-  AuthState({
-    required AuthRepository repo,
-    required TokenStore tokens,
-  })  : _repo = repo,
-        _tokens = tokens;
+  AuthState({required AuthRepository repo, required TokenStore tokens})
+    : _repo = repo,
+      _tokens = tokens;
 
   final AuthRepository _repo;
   final TokenStore _tokens;
@@ -24,14 +22,15 @@ class AuthState extends ChangeNotifier {
   String? _error;
 
   AuthStatus get status => _status;
-  User?      get user   => _user;
-  String?    get error  => _error;
+  User? get user => _user;
+  String? get error => _error;
 
-  bool get isAuthenticated => _status == AuthStatus.authenticated && _user != null;
-  bool get isReady         => _status != AuthStatus.unknown;
-  bool get isStudent       => _user?.role == UserRole.student;
-  bool get isStaff         => _user?.isStaff ?? false;
-  bool get isAdmin         => _user?.role == UserRole.admin;
+  bool get isAuthenticated =>
+      _status == AuthStatus.authenticated && _user != null;
+  bool get isReady => _status != AuthStatus.unknown;
+  bool get isStudent => _user?.role == UserRole.student;
+  bool get isStaff => _user?.isStaff ?? false;
+  bool get isAdmin => _user?.role == UserRole.admin;
 
   // ── bootstrap: try restore from stored refresh token ────────────
   Future<void> bootstrap() async {
@@ -68,20 +67,14 @@ class AuthState extends ChangeNotifier {
   // ── signup ──────────────────────────────────────────────────────
   Future<bool> signup({
     required String studentNumber,
-    required String name,
     required String password,
-    String? department,
-    int? year,
   }) async {
     _error = null;
     notifyListeners();
 
     final res = await _repo.signup(
       studentNumber: studentNumber,
-      name: name,
       password: password,
-      department: department,
-      year: year,
     );
     return _handleAuthResult(res);
   }

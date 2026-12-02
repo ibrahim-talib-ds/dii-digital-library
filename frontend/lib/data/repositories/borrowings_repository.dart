@@ -114,6 +114,18 @@ class BorrowingsRepository {
     }
   }
 
+  /// Staff: explicitly delete a pending or closed history record.
+  Future<Result<void>> deleteRecord(String id) async {
+    try {
+      await _client.delete('/borrowings/$id');
+      return const Ok(null);
+    } on ApiException catch (e) {
+      return Err(e);
+    } catch (e) {
+      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
+    }
+  }
+
   Future<Result<Borrowing>> markReturned(String id) async {
     try {
       final data = await _client.post('/borrowings/$id/return');

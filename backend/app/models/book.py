@@ -28,3 +28,4 @@ class Book(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     deleted_at: Optional[datetime] = None
     copy_ids: Optional[list] = Field(default=None, sa_column=Column(JSONB))
+    category_ids: list = Field(default_factory=list, sa_column=Column(JSONB, nullable=False, server_default="[]"))

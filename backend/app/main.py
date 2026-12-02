@@ -17,7 +17,7 @@ from sqlmodel import Session, text
 
 app = FastAPI(
     title="DII Digital Library API",
-    version="0.1.0",
+    version="2.0.0",
     docs_url="/docs",
     redoc_url=None,
 )

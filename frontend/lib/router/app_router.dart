@@ -5,10 +5,11 @@ import '../core/constants.dart';
 import '../core/first_launch.dart';
 import '../state/auth_state.dart';
 import '../ui/pages/splash_page.dart';
+import '../ui/pages/clear_page.dart';
+import '../ui/pages/notifications_page.dart';
 import '../ui/pages/login_page.dart';
 import '../ui/pages/signup_page.dart';
 import '../ui/pages/home_page.dart';
-import '../ui/pages/placeholder_page.dart';
 import '../ui/pages/browse_page.dart';
 import '../ui/pages/book_details_page.dart';
 import '../ui/pages/my_books_page.dart';
@@ -26,6 +27,7 @@ import '../ui/pages/librarian/students_page.dart';
 import '../ui/pages/admin/manage_users_page.dart';
 import '../ui/pages/admin/manage_librarians_page.dart';
 import '../ui/pages/admin/reports_page.dart';
+import '../ui/pages/admin/loans_directory_page.dart';
 
 class AppRouter {
   AppRouter(this._auth);
@@ -39,10 +41,8 @@ class AppRouter {
     // Special dev route — /reset forces logout + shows welcome again
     debugLogDiagnostics: false,
     routes: [
-      GoRoute(
-        path: DiiRoutes.splash,
-        builder: (_, __) => const SplashPage(),
-      ),
+      GoRoute(path: DiiRoutes.splash, builder: (_, __) => const SplashPage()),
+      GoRoute(path: '/clear', builder: (_, __) => const ClearPage()),
       GoRoute(
         path: '/reset',
         builder: (_, __) {
@@ -54,10 +54,7 @@ class AppRouter {
       ),
 
       // Direct alias so splash can still be reached manually if needed
-      GoRoute(
-        path: '/welcome',
-        builder: (_, __) => const SplashPage(),
-      ),
+      GoRoute(path: '/welcome', builder: (_, __) => const SplashPage()),
       GoRoute(
         path: DiiRoutes.login,
         builder: (context, state) {
@@ -65,16 +62,8 @@ class AppRouter {
           return LoginPage(role: role);
         },
       ),
-      GoRoute(
-        path: DiiRoutes.signup,
-        builder: (_, __) => const SignupPage(),
-      ),
-      GoRoute(
-        path: DiiRoutes.home,
-        builder: (_, __) => const HomePage(),
-      ),
-      // Placeholder routes for pages we haven't built yet.
-      // Each will be replaced with a real page as we go.
+      GoRoute(path: DiiRoutes.signup, builder: (_, __) => const SignupPage()),
+      GoRoute(path: DiiRoutes.home, builder: (_, __) => const HomePage()),
       GoRoute(
         path: DiiRoutes.browse,
         builder: (context, state) {
@@ -82,53 +71,34 @@ class AppRouter {
           return BrowsePage(
             initialCategory: q['category'],
             initialSearch: q['search'],
+            initialAvailableOnly: q['available'] == 'true',
           );
         },
       ),
       GoRoute(
         path: '${DiiRoutes.bookDetails}/:id',
-        builder: (context, state) => BookDetailsPage(
-          bookId: state.pathParameters['id']!,
-        ),
+        builder: (context, state) =>
+            BookDetailsPage(bookId: state.pathParameters['id']!),
       ),
-      GoRoute(
-        path: '/messages',
-        builder: (_, __) => const MessagesPage(),
-      ),
+      GoRoute(path: '/messages', builder: (_, __) => const MessagesPage()),
       GoRoute(
         path: '/chat/:partnerId',
-        builder: (context, state) => ChatThreadPage(
-          partnerId: state.pathParameters['partnerId']!,
-        ),
+        builder: (context, state) =>
+            ChatThreadPage(partnerId: state.pathParameters['partnerId']!),
       ),
-      GoRoute(
-        path: '/ai',
-        builder: (_, __) => const AiChatPage(),
-      ),
-      GoRoute(
-        path: '/saved',
-        builder: (_, __) => const SavedBooksPage(),
-      ),
-      GoRoute(
-        path: DiiRoutes.myBooks,
-        builder: (_, __) => const MyBooksPage(),
-      ),
+      GoRoute(path: '/ai', builder: (_, __) => const AiChatPage()),
+      GoRoute(path: '/saved', builder: (_, __) => const SavedBooksPage()),
+      GoRoute(path: DiiRoutes.myBooks, builder: (_, __) => const MyBooksPage()),
       GoRoute(
         path: DiiRoutes.history,
-        builder: (_, __) => const HistoryPage(),
+        builder: (_, state) => HistoryPage(initialSearch: state.uri.queryParameters['search']),
       ),
-      GoRoute(
-        path: DiiRoutes.profile,
-        builder: (_, __) => const ProfilePage(),
-      ),
+      GoRoute(path: DiiRoutes.profile, builder: (_, __) => const ProfilePage()),
       GoRoute(
         path: DiiRoutes.notifications,
-        builder: (_, __) => const PlaceholderPage(title: 'Notifications'),
+        builder: (_, __) => const NotificationsPage(),
       ),
-      GoRoute(
-        path: '/issue-book',
-        builder: (_, __) => const IssueBookPage(),
-      ),
+      GoRoute(path: '/issue-book', builder: (_, __) => const IssueBookPage()),
       GoRoute(
         path: DiiRoutes.borrowRequests,
         builder: (_, __) => const BorrowRequestsPage(),
@@ -143,19 +113,24 @@ class AppRouter {
       ),
       GoRoute(
         path: DiiRoutes.students,
-        builder: (_, __) => const StudentsPage(),
+        builder: (context, state) =>
+            StudentsPage(initialSearch: state.uri.queryParameters['search']),
       ),
       GoRoute(
         path: DiiRoutes.manageUsers,
-        builder: (_, __) => const ManageUsersPage(),
+        builder: (context, state) =>
+            ManageUsersPage(initialRole: state.uri.queryParameters['role']),
       ),
       GoRoute(
         path: DiiRoutes.manageLibrarians,
         builder: (_, __) => const ManageLibrariansPage(),
       ),
+      GoRoute(path: DiiRoutes.reports, builder: (_, __) => const ReportsPage()),
       GoRoute(
-        path: DiiRoutes.reports,
-        builder: (_, __) => const ReportsPage(),
+        path: DiiRoutes.loanDirectory,
+        builder: (context, state) => LoansDirectoryPage(
+          status: state.uri.queryParameters['status'] ?? 'returned',
+        ),
       ),
     ],
     errorBuilder: (context, state) => Scaffold(

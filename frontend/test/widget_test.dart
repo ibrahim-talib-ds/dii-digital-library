@@ -1,30 +1,42 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:dii_library/main.dart';
+import 'package:dii_library/core/breakpoints.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  Future<void> pumpAtWidth(WidgetTester tester, double width) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 800);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            final label = DiiBreakpoints.isPhone(context)
+                ? 'phone'
+                : DiiBreakpoints.isTablet(context)
+                ? 'tablet'
+                : 'desktop';
+            return Text('$label:${DiiBreakpoints.gridCols(context)}');
+          },
+        ),
+      ),
+    );
+  }
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('phone breakpoint uses a compact two-column layout', (
+    tester,
+  ) async {
+    await pumpAtWidth(tester, 390);
+    expect(find.text('phone:2'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('tablet breakpoint uses a four-column layout', (tester) async {
+    await pumpAtWidth(tester, 768);
+    expect(find.text('tablet:4'), findsOneWidget);
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('desktop breakpoint uses a six-column layout', (tester) async {
+    await pumpAtWidth(tester, 1440);
+    expect(find.text('desktop:6'), findsOneWidget);
   });
 }

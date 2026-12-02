@@ -17,7 +17,7 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 GROQ_MODEL = "openai/gpt-oss-120b"
-AI_NAME = "Ibro_Ai"
+AI_NAME = "DII Library Assistant"
 
 SYSTEM_PROMPT = (
     f"You are {AI_NAME}, the DII Digital Library assistant for "
@@ -53,7 +53,11 @@ async def chat(
             "AI not configured. Add GROQ_API_KEY to backend/.env",
         )
 
-    conv_id = body.conversation_id or str(uuid.uuid4())
+    try:
+        conv_uuid = uuid.UUID(body.conversation_id) if body.conversation_id else uuid.uuid4()
+    except ValueError:
+        raise HTTPException(400, "Invalid conversation_id")
+    conv_id = str(conv_uuid)
 
     # load past messages for this conversation
     past = session.exec(
@@ -61,7 +65,7 @@ async def chat(
         .where(
             Message.sender_id == user.id,
             Message.related_type == "ai_chat",
-            Message.related_id == uuid.UUID(conv_id),
+            Message.related_id == conv_uuid,
         )
         .order_by(Message.created_at.asc())
     ).all()
@@ -69,8 +73,10 @@ async def chat(
     # build message history
     messages_payload = [{"role": "system", "content": SYSTEM_PROMPT}]
     for m in past:
-        # Message.body in our case is "user: ... || ai: ..." style? No — we store raw
-        messages_payload.append({"role": "user", "content": m.body})
+        if m.body.startswith("[AI] "):
+            messages_payload.append({"role": "assistant", "content": m.body[5:]})
+        else:
+            messages_payload.append({"role": "user", "content": m.body})
 
     messages_payload.append({"role": "user", "content": body.message})
 
@@ -88,11 +94,13 @@ async def chat(
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             r = await client.post(GROQ_URL, headers=headers, json=payload)
-    except Exception as e:
-        raise HTTPException(502, f"Network error: {e}")
+    except httpx.TimeoutException:
+        raise HTTPException(504, "The AI service timed out. Please try again.")
+    except httpx.HTTPError:
+        raise HTTPException(502, "The AI service is temporarily unavailable.")
 
     if r.status_code != 200:
-        raise HTTPException(r.status_code, f"Groq error: {r.text[:200]}")
+        raise HTTPException(502, "The AI service could not complete the request.")
 
     data = r.json()
     reply = (
@@ -105,7 +113,7 @@ async def chat(
         sender_id=user.id,
         recipient_id=user.id,
         body=body.message,
-        related_id=uuid.UUID(conv_id),
+        related_id=conv_uuid,
         related_type="ai_chat",
     ))
     # persist AI reply (as a separate row, sender = self)
@@ -113,7 +121,7 @@ async def chat(
         sender_id=user.id,
         recipient_id=user.id,
         body=f"[AI] {reply}",
-        related_id=uuid.UUID(conv_id),
+        related_id=conv_uuid,
         related_type="ai_chat",
     ))
     session.commit()

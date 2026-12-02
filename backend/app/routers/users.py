@@ -8,10 +8,11 @@ from sqlalchemy import func, or_
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import User, Borrowing, Notification
+from app.models import User, Borrowing, Notification, StudentRoster
 from app.models.enums import UserRole, UserStatus, BorrowStatus, NotificationType
-from app.schemas import UserOut, UserUpdateIn, UserListOut
+from app.schemas import UserOut, UserUpdateIn, UserListOut, UserCreateIn
 from app.auth.deps import CurrentUser, StaffUser, AdminUser
+from app.auth.password import hash_password
 
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -58,6 +59,78 @@ def list_users(
         items=[UserOut.model_validate(u) for u in rows],
         total=total, page=page, size=size,
     )
+
+
+# ═══════════════════════════════════════════════════════════════
+# POST /users — admin creates a student, librarian, or admin account
+# ═══════════════════════════════════════════════════════════════
+@router.post("", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def create_user(
+    body: UserCreateIn,
+    session: Annotated[Session, Depends(get_session)],
+    _admin: AdminUser,
+):
+    student_number = body.student_number.strip()
+    email = str(body.email).strip().lower()
+    name = body.name.strip()
+    if len(student_number) < 4 or len(name) < 2:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Enter a valid user number and full name")
+
+    existing = session.exec(
+        select(User).where(
+            or_(User.student_number == student_number, User.email == email)
+        )
+    ).first()
+    if existing:
+        field = "student number" if existing.student_number == student_number else "email"
+        raise HTTPException(status.HTTP_409_CONFLICT, f"An account with this {field} already exists")
+
+    limits = {UserRole.student: 3, UserRole.librarian: 5, UserRole.admin: 10}
+    user = User(
+        student_number=student_number,
+        email=email,
+        name=name,
+        password_hash=hash_password(body.password),
+        role=body.role,
+        status=UserStatus.active,
+        department=body.department,
+        course=body.course,
+        year=body.year,
+        borrow_limit=limits[body.role],
+    )
+    session.add(user)
+    session.commit()
+    session.refresh(user)
+    return UserOut.model_validate(user)
+
+
+# ═══════════════════════════════════════════════════════════════
+# GET /users/student-roster — staff can view roster-only students too
+# ═══════════════════════════════════════════════════════════════
+@router.get("/student-roster")
+def list_student_roster(
+    session: Annotated[Session, Depends(get_session)],
+    _staff: StaffUser,
+):
+    roster_rows = session.exec(select(StudentRoster).order_by(StudentRoster.name)).all()
+    accounts = session.exec(
+        select(User).where(User.role == UserRole.student, User.deleted_at.is_(None))
+    ).all()
+    account_by_number = {u.student_number: u for u in accounts}
+    items = []
+    for row in roster_rows:
+        account = account_by_number.get(row.student_number)
+        items.append({
+            "student_number": row.student_number,
+            "name": row.name,
+            "email": row.email,
+            "department": row.department,
+            "course": row.course,
+            "year": row.year,
+            "has_account": account is not None,
+            "account_status": account.status.value if account else None,
+        })
+    return {"items": items, "total": len(items)}
 
 
 # ═══════════════════════════════════════════════════════════════

@@ -10,10 +10,12 @@ import '../../../data/models/enums.dart';
 import '../../../data/models/paginated.dart';
 import '../../../data/models/user.dart';
 import '../../../data/repositories/users_repository.dart';
+import '../../../state/auth_state.dart';
 import '../../layout/responsive_shell.dart';
 
 class ManageUsersPage extends StatefulWidget {
-  const ManageUsersPage({super.key});
+  const ManageUsersPage({super.key, this.initialRole});
+  final String? initialRole;
 
   @override
   State<ManageUsersPage> createState() => _ManageUsersPageState();
@@ -28,6 +30,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   @override
   void initState() {
     super.initState();
+    _roleFilter = widget.initialRole;
     _reload();
   }
 
@@ -56,7 +59,8 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
         title: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: u.isBlocked ? DiiColors.blue : DiiColors.danger,
                 borderRadius: BorderRadius.circular(10),
@@ -106,22 +110,198 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     }
   }
 
-  void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
+  Future<void> _createUser() async {
+    final numberCtrl = TextEditingController();
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final passwordCtrl = TextEditingController();
+    final departmentCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+    var role = UserRole.student;
+    var saving = false;
+
+    final created = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: Text(
+            'Add user',
+            style: GoogleFonts.interTight(fontWeight: FontWeight.w900),
+          ),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Form(
+                key: formKey,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<UserRole>(
+                      initialValue: role,
+                      decoration: const InputDecoration(
+                        labelText: 'Account role',
+                      ),
+                      items: UserRole.values
+                          .map(
+                            (r) => DropdownMenuItem(
+                              value: r,
+                              child: Text(r.label),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: saving
+                          ? null
+                          : (value) {
+                              if (value != null)
+                                setDialogState(() => role = value);
+                            },
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: numberCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Student / staff number',
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                      validator: (v) => (v == null || v.trim().length < 4)
+                          ? 'Enter at least 4 characters'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Full name',
+                        prefixIcon: Icon(Icons.person_outline),
+                      ),
+                      validator: (v) => (v == null || v.trim().length < 2)
+                          ? 'Enter the user name'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: emailCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Email address',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (v) =>
+                          (v == null ||
+                              !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
+                                  .hasMatch(v.trim()))
+                          ? 'Enter a valid email address'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: passwordCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Temporary password',
+                        prefixIcon: Icon(Icons.lock_outline),
+                      ),
+                      obscureText: true,
+                      validator: (v) => (v == null || v.length < 8)
+                          ? 'Use at least 8 characters'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: departmentCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Department (optional)',
+                        prefixIcon: Icon(Icons.account_balance_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'The user can sign in with their number and this password. You can change account details later.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: DiiColors.textSecondary,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: saving
+                  ? null
+                  : () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton.icon(
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (!formKey.currentState!.validate()) return;
+                      setDialogState(() => saving = true);
+                      final result = await context
+                          .read<UsersRepository>()
+                          .create(
+                            studentNumber: numberCtrl.text.trim(),
+                            email: emailCtrl.text.trim(),
+                            name: nameCtrl.text.trim(),
+                            password: passwordCtrl.text,
+                            role: role.name,
+                            department: departmentCtrl.text.trim(),
+                          );
+                      if (!mounted) return;
+                      switch (result) {
+                        case Ok(:final data):
+                          Navigator.pop(dialogContext, true);
+                          _snack(
+                            '${data.role.label} account created',
+                            DiiColors.blue,
+                          );
+                        case Err(:final error):
+                          setDialogState(() => saving = false);
+                          _snack(error.toString(), DiiColors.danger);
+                      }
+                    },
+              icon: saving
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.person_add_alt_1_rounded, size: 18),
+              label: const Text('Create account'),
+            ),
+          ],
+        ),
+      ),
     );
+    numberCtrl.dispose();
+    nameCtrl.dispose();
+    emailCtrl.dispose();
+    passwordCtrl.dispose();
+    departmentCtrl.dispose();
+    if (created == true && mounted) setState(_reload);
+  }
+
+  void _snack(String msg, Color color) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
   Widget build(BuildContext context) {
     final isPhone = DiiBreakpoints.isPhone(context);
+    final isAdmin = context.watch<AuthState>().user?.isAdmin ?? false;
 
     return ResponsiveShell(
       currentRoute: DiiRoutes.manageUsers,
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isPhone ? 14 : 24),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1300),
               child: Column(
@@ -131,7 +311,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                   const SizedBox(height: 20),
                   _toolbar(),
                   const SizedBox(height: 16),
-                  _body(isPhone),
+                  _body(isPhone, isAdmin),
                   const SizedBox(height: 40),
                 ],
               ),
@@ -149,39 +329,56 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('All Users',
-                  style: GoogleFonts.interTight(
-                    fontSize: isPhone ? 22 : 28,
-                    fontWeight: FontWeight.w900,
-                    color: DiiColors.textPrimary,
-                    letterSpacing: -0.5,
-                  )),
+              Text(
+                'All Users',
+                style: GoogleFonts.interTight(
+                  fontSize: isPhone ? 22 : 28,
+                  fontWeight: FontWeight.w900,
+                  color: DiiColors.textPrimary,
+                  letterSpacing: -0.5,
+                ),
+              ),
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Text('Home',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.blue,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Home',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.blue,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 14, color: DiiColors.textSecondary),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: DiiColors.textSecondary,
+                    ),
                   ),
-                  Text('User Directory',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'User Directory',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ],
           ),
         ),
+        if (context.watch<AuthState>().user?.isAdmin ?? false)
+          IconButton(
+            tooltip: 'Add student, librarian, or admin',
+            onPressed: _createUser,
+            icon: const Icon(Icons.person_add_alt_1_rounded),
+            color: DiiColors.blue,
+          ),
         IconButton(
+          tooltip: 'Refresh users',
           onPressed: () => setState(_reload),
           icon: const Icon(Icons.refresh_rounded),
           color: DiiColors.blue,
@@ -208,11 +405,15 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
             }),
             decoration: InputDecoration(
               hintText: 'Search by name, student number, or email',
-              prefixIcon:
-                  const Icon(Icons.search_rounded, color: DiiColors.blue),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                color: DiiColors.blue,
+              ),
               isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                vertical: 14,
+                horizontal: 12,
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -264,7 +465,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     );
   }
 
-  Widget _body(bool isPhone) {
+  Widget _body(bool isPhone, bool isAdmin) {
     return FutureBuilder<Ok<Paginated<User>>?>(
       future: _future,
       builder: (context, snap) {
@@ -287,18 +488,24 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
               decoration: BoxDecoration(
                 color: DiiColors.blue.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: DiiColors.blue.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: DiiColors.blue.withValues(alpha: 0.2),
+                ),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 36, height: 36,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: DiiColors.blue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.group_rounded,
-                        color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.group_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -313,7 +520,9 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                   if (blocked > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: DiiColors.danger,
                         borderRadius: BorderRadius.circular(20),
@@ -332,12 +541,12 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
             ),
             const SizedBox(height: 16),
             if (!isPhone)
-              _desktopTable(users)
+              _desktopTable(users, isAdmin)
             else
               Column(
                 children: [
                   for (final u in users) ...[
-                    _mobileCard(u),
+                    _mobileCard(u, isAdmin),
                     const SizedBox(height: 10),
                   ],
                 ],
@@ -348,7 +557,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
     );
   }
 
-  Widget _desktopTable(List<User> users) {
+  Widget _desktopTable(List<User> users, bool isAdmin) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -361,34 +570,30 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
               color: DiiColors.blue.withValues(alpha: 0.04),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
+              ),
               border: Border(bottom: BorderSide(color: DiiColors.border)),
             ),
             child: Row(
               children: [
                 const SizedBox(width: 46 + 14),
-                Expanded(
-                    flex: 4,
-                    child: _header('USER')),
-                Expanded(
-                    flex: 3,
-                    child: _header('CONTACT')),
-                Expanded(
-                    flex: 2,
-                    child: _header('ROLE')),
-                SizedBox(
-                  width: 100,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _header('ACTIONS'),
+                Expanded(flex: 4, child: _header('NAME / STUDENT NUMBER')),
+                Expanded(flex: 3, child: _header('CONTACT')),
+                Expanded(flex: 2, child: _header('ROLE')),
+                if (isAdmin)
+                  SizedBox(
+                    width: 100,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: _header('ACTIONS'),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
           for (var i = 0; i < users.length; i++) ...[
-            _desktopRow(users[i]),
+            _desktopRow(users[i], isAdmin),
             if (i < users.length - 1)
               Divider(
                 height: 1,
@@ -401,16 +606,16 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   }
 
   Widget _header(String text) => Text(
-        text,
-        style: GoogleFonts.inter(
-          fontSize: 10,
-          fontWeight: FontWeight.w900,
-          color: DiiColors.textSecondary,
-          letterSpacing: 1.2,
-        ),
-      );
+    text,
+    style: GoogleFonts.inter(
+      fontSize: 10,
+      fontWeight: FontWeight.w900,
+      color: DiiColors.textSecondary,
+      letterSpacing: 1.2,
+    ),
+  );
 
-  Widget _desktopRow(User u) {
+  Widget _desktopRow(User u, bool isAdmin) {
     final roleColor = switch (u.role) {
       UserRole.admin => DiiColors.blue,
       UserRole.librarian => DiiColors.yellow,
@@ -423,7 +628,8 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
       child: Row(
         children: [
           Container(
-            width: 46, height: 46,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
               color: u.isBlocked ? DiiColors.textDisabled : roleColor,
               shape: BoxShape.circle,
@@ -462,7 +668,9 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: DiiColors.danger,
                           borderRadius: BorderRadius.circular(4),
@@ -507,8 +715,7 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
           Expanded(
             flex: 2,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: roleColor,
                 borderRadius: BorderRadius.circular(6),
@@ -525,43 +732,45 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
               ),
             ),
           ),
-          SizedBox(
-            width: 100,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Tooltip(
-                  message: u.isBlocked ? 'Unblock' : 'Block',
-                  child: Material(
-                    color: (u.isBlocked ? DiiColors.blue : DiiColors.danger)
-                        .withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
+          if (isAdmin)
+            SizedBox(
+              width: 100,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  Tooltip(
+                    message: u.isBlocked ? 'Unblock' : 'Block',
+                    child: Material(
+                      color: (u.isBlocked ? DiiColors.blue : DiiColors.danger)
+                          .withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
-                      onTap: () => _toggleBlock(u),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Icon(
-                          u.isBlocked
-                              ? Icons.lock_open_rounded
-                              : Icons.block_rounded,
-                          size: 18,
-                          color:
-                              u.isBlocked ? DiiColors.blue : DiiColors.danger,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => _toggleBlock(u),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(
+                            u.isBlocked
+                                ? Icons.lock_open_rounded
+                                : Icons.block_rounded,
+                            size: 18,
+                            color: u.isBlocked
+                                ? DiiColors.blue
+                                : DiiColors.danger,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _mobileCard(User u) {
+  Widget _mobileCard(User u, bool isAdmin) {
     final roleColor = switch (u.role) {
       UserRole.admin => DiiColors.blue,
       UserRole.librarian => DiiColors.yellow,
@@ -582,7 +791,8 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
       child: Row(
         children: [
           Container(
-            width: 46, height: 46,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
               color: u.isBlocked ? DiiColors.textDisabled : roleColor,
               shape: BoxShape.circle,
@@ -625,26 +835,29 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
               ],
             ),
           ),
-          Tooltip(
-            message: u.isBlocked ? 'Unblock' : 'Block',
-            child: Material(
-              color: (u.isBlocked ? DiiColors.blue : DiiColors.danger)
-                  .withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(8),
-              child: InkWell(
+          if (isAdmin)
+            Tooltip(
+              message: u.isBlocked ? 'Unblock' : 'Block',
+              child: Material(
+                color: (u.isBlocked ? DiiColors.blue : DiiColors.danger)
+                    .withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
-                onTap: () => _toggleBlock(u),
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Icon(
-                    u.isBlocked ? Icons.lock_open_rounded : Icons.block_rounded,
-                    size: 18,
-                    color: u.isBlocked ? DiiColors.blue : DiiColors.danger,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _toggleBlock(u),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(
+                      u.isBlocked
+                          ? Icons.lock_open_rounded
+                          : Icons.block_rounded,
+                      size: 18,
+                      color: u.isBlocked ? DiiColors.blue : DiiColors.danger,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
@@ -658,21 +871,26 @@ class _ManageUsersPageState extends State<ManageUsersPage> {
   }
 
   Widget _empty() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.group_outlined,
-                size: 64, color: DiiColors.blue.withValues(alpha: 0.3)),
-            const SizedBox(height: 16),
-            Text('No users found',
-                style: GoogleFonts.interTight(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.blue,
-                )),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.group_outlined,
+          size: 64,
+          color: DiiColors.blue.withValues(alpha: 0.3),
         ),
-      );
+        const SizedBox(height: 16),
+        Text(
+          'No users found',
+          style: GoogleFonts.interTight(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.blue,
+          ),
+        ),
+      ],
+    ),
+  );
 }

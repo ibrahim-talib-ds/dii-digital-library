@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: dii_lan_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dii
+      POSTGRES_PASSWORD: ${DII_DB_PASSWORD:?Set DII_DB_PASSWORD in .env.lan}
+      POSTGRES_DB: dii_library
+    volumes:
+      - dii_lan_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dii -d dii_library"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build: ./backend
+    container_name: dii_lan_api
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: postgresql+psycopg://dii:${DII_DB_PASSWORD}@db:5432/dii_library
+      CORS_ORIGINS: ${DII_CORS_ORIGINS:?Set DII_CORS_ORIGINS in .env.lan}
+    ports:
+      - "8004:8000"
+    volumes:
+      - dii_lan_uploads:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    image: python:3.12-alpine
+    container_name: dii_lan_web
+    restart: unless-stopped
+    working_dir: /site
+    command: ["python", "-m", "http.server", "5050", "--bind", "0.0.0.0"]
+    ports:
+      - "5050:5050"
+    volumes:
+      - ./frontend/build/web:/site:ro
+    depends_on:
+      - api
+
+volumes:
+  dii_lan_pgdata:
+  dii_lan_uploads:

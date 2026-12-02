@@ -118,7 +118,8 @@ class _ChatThreadPageState extends State<ChatThreadPage> {
       child: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(isPhone ? 0 : 16),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
               child: Container(

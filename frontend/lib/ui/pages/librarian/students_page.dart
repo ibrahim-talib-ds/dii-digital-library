@@ -9,12 +9,14 @@ import '../../../core/result.dart';
 import '../../../data/models/borrowing.dart';
 import '../../../data/models/paginated.dart';
 import '../../../data/models/user.dart';
+import '../../../data/models/student_roster_entry.dart';
 import '../../../data/repositories/borrowings_repository.dart';
 import '../../../data/repositories/users_repository.dart';
 import '../../layout/responsive_shell.dart';
 
 class StudentsPage extends StatefulWidget {
-  const StudentsPage({super.key});
+  const StudentsPage({super.key, this.initialSearch});
+  final String? initialSearch;
 
   @override
   State<StudentsPage> createState() => _StudentsPageState();
@@ -24,10 +26,14 @@ class _StudentsPageState extends State<StudentsPage> {
   final _searchCtrl = TextEditingController();
   String _search = '';
   late Future<Ok<Paginated<User>>?> _future;
+  late Future<Ok<List<StudentRosterEntry>>?> _rosterFuture;
+  bool _showRoster = false;
 
   @override
   void initState() {
     super.initState();
+    _search = widget.initialSearch ?? '';
+    _searchCtrl.text = _search;
     _reload();
   }
 
@@ -38,14 +44,17 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   void _reload() {
-    _future = context
-        .read<UsersRepository>()
+    final repo = context.read<UsersRepository>();
+    _future = repo
         .list(
           role: 'student',
           search: _search.isEmpty ? null : _search,
           size: 100,
         )
         .then((r) => r is Ok<Paginated<User>> ? r : null);
+    _rosterFuture = repo.studentRoster().then(
+      (r) => r is Ok<List<StudentRosterEntry>> ? r : null,
+    );
   }
 
   Future<void> _toggleBlock(User u) async {
@@ -56,15 +65,14 @@ class _StudentsPageState extends State<StudentsPage> {
         title: Row(
           children: [
             Container(
-              width: 40, height: 40,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
                 color: u.isBlocked ? DiiColors.blue : DiiColors.danger,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                u.isBlocked
-                    ? Icons.lock_open_rounded
-                    : Icons.block_rounded,
+                u.isBlocked ? Icons.lock_open_rounded : Icons.block_rounded,
                 color: Colors.white,
                 size: 22,
               ),
@@ -86,8 +94,7 @@ class _StudentsPageState extends State<StudentsPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor:
-                  u.isBlocked ? DiiColors.blue : DiiColors.danger,
+              backgroundColor: u.isBlocked ? DiiColors.blue : DiiColors.danger,
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(u.isBlocked ? 'Unblock' : 'Block'),
@@ -117,9 +124,8 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
@@ -131,7 +137,8 @@ class _StudentsPageState extends State<StudentsPage> {
       child: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.all(isPhone ? 14 : 24),
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1300),
               child: Column(
@@ -140,6 +147,8 @@ class _StudentsPageState extends State<StudentsPage> {
                   _pageHeader(isPhone),
                   const SizedBox(height: 20),
                   _searchBar(),
+                  const SizedBox(height: 10),
+                  _directorySwitch(),
                   const SizedBox(height: 16),
                   _body(isPhone),
                   const SizedBox(height: 40),
@@ -172,23 +181,30 @@ class _StudentsPageState extends State<StudentsPage> {
               const SizedBox(height: 4),
               Row(
                 children: [
-                  Text('Home',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.blue,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Home',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.blue,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 14, color: DiiColors.textSecondary),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: DiiColors.textSecondary,
+                    ),
                   ),
-                  Text('Students Directory',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        color: DiiColors.textSecondary,
-                        fontWeight: FontWeight.w600,
-                      )),
+                  Text(
+                    'Students Directory',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DiiColors.textSecondary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -223,8 +239,10 @@ class _StudentsPageState extends State<StudentsPage> {
           hintText: 'Search by name, student number, or email',
           prefixIcon: const Icon(Icons.search_rounded, color: DiiColors.blue),
           isDense: true,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 14,
+            horizontal: 12,
+          ),
           suffixIcon: _search.isEmpty
               ? null
               : IconButton(
@@ -242,8 +260,26 @@ class _StudentsPageState extends State<StudentsPage> {
     );
   }
 
-  // ─── body ───
+  Widget _directorySwitch() {
+    return Wrap(
+      spacing: 8,
+      children: [
+        ChoiceChip(
+          label: const Text('Student accounts'),
+          selected: !_showRoster,
+          onSelected: (_) => setState(() => _showRoster = false),
+        ),
+        ChoiceChip(
+          label: const Text('Full student roster'),
+          selected: _showRoster,
+          onSelected: (_) => setState(() => _showRoster = true),
+        ),
+      ],
+    );
+  }
+
   Widget _body(bool isPhone) {
+    if (_showRoster) return _rosterBody(isPhone);
     return FutureBuilder<Ok<Paginated<User>>?>(
       future: _future,
       builder: (context, snap) {
@@ -264,8 +300,7 @@ class _StudentsPageState extends State<StudentsPage> {
           children: [
             // counter strip
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 color: DiiColors.blue.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(12),
@@ -276,13 +311,17 @@ class _StudentsPageState extends State<StudentsPage> {
               child: Row(
                 children: [
                   Container(
-                    width: 36, height: 36,
+                    width: 36,
+                    height: 36,
                     decoration: BoxDecoration(
                       color: DiiColors.blue,
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: const Icon(Icons.people_rounded,
-                        color: Colors.white, size: 20),
+                    child: const Icon(
+                      Icons.people_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Text(
@@ -297,7 +336,9 @@ class _StudentsPageState extends State<StudentsPage> {
                   if (blocked > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
                         color: DiiColors.danger,
                         borderRadius: BorderRadius.circular(20),
@@ -305,8 +346,11 @@ class _StudentsPageState extends State<StudentsPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.block_rounded,
-                              color: Colors.white, size: 12),
+                          const Icon(
+                            Icons.block_rounded,
+                            color: Colors.white,
+                            size: 12,
+                          ),
                           const SizedBox(width: 5),
                           Text(
                             '$blocked blocked',
@@ -324,18 +368,193 @@ class _StudentsPageState extends State<StudentsPage> {
             ),
             const SizedBox(height: 16),
 
-            if (!isPhone) _desktopTable(students)
-            else Column(
-              children: [
-                for (final s in students) ...[
-                  _mobileCard(s),
-                  const SizedBox(height: 10),
+            if (!isPhone)
+              _desktopTable(students)
+            else
+              Column(
+                children: [
+                  for (final s in students) ...[
+                    _mobileCard(s),
+                    const SizedBox(height: 10),
+                  ],
                 ],
-              ],
-            ),
+              ),
           ],
         );
       },
+    );
+  }
+
+  Widget _rosterBody(bool isPhone) {
+    return FutureBuilder<Ok<List<StudentRosterEntry>>?>(
+      future: _rosterFuture,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(60),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final rows = snap.data?.data;
+        if (rows == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Could not load the student roster. Refresh and try again.',
+            ),
+          );
+        }
+        final filtered = rows.where((student) {
+          if (_search.isEmpty) return true;
+          final q = _search.toLowerCase();
+          return student.name.toLowerCase().contains(q) ||
+              student.studentNumber.toLowerCase().contains(q) ||
+              student.email.toLowerCase().contains(q);
+        }).toList();
+        final withAccounts = filtered.where((s) => s.hasAccount).length;
+        final withoutAccounts = filtered.length - withAccounts;
+        if (filtered.isEmpty) return _empty();
+        return Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: DiiColors.blue.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: DiiColors.blue.withValues(alpha: 0.2),
+                ),
+              ),
+              child: Wrap(
+                spacing: 16,
+                runSpacing: 8,
+                children: [
+                  Text(
+                    '${filtered.length} roster students',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: DiiColors.blue,
+                    ),
+                  ),
+                  Text(
+                    '$withAccounts have accounts',
+                    style: const TextStyle(color: DiiColors.textSecondary),
+                  ),
+                  Text(
+                    '$withoutAccounts need accounts',
+                    style: const TextStyle(color: DiiColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final student in filtered) _rosterCard(student, isPhone),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _rosterCard(StudentRosterEntry student, bool isPhone) {
+    final hasAccount = student.hasAccount;
+    final blocked = student.accountStatus == 'blocked';
+    final statusColor = !hasAccount
+        ? DiiColors.yellow
+        : blocked
+        ? DiiColors.danger
+        : DiiColors.blue;
+    final statusText = !hasAccount
+        ? 'NO ACCOUNT'
+        : blocked
+        ? 'BLOCKED'
+        : 'ACCOUNT ACTIVE';
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.all(isPhone ? 12 : 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: DiiColors.border),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: DiiColors.blue,
+            child: Text(
+              _initials(student.name),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  student.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.interTight(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: DiiColors.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${student.studentNumber} · ${student.email}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: DiiColors.textSecondary,
+                  ),
+                ),
+                if (student.department != null || student.course != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                          student.department,
+                          student.course,
+                          if (student.year != null) 'Year ${student.year}',
+                        ]
+                        .whereType<String>()
+                        .where((v) => v.isNotEmpty)
+                        .join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: DiiColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            decoration: BoxDecoration(
+              color: statusColor,
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Text(
+              statusText,
+              style: TextStyle(
+                fontSize: isPhone ? 8 : 9,
+                fontWeight: FontWeight.w900,
+                color: hasAccount && !blocked ? Colors.white : DiiColors.blue,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -351,59 +570,65 @@ class _StudentsPageState extends State<StudentsPage> {
         children: [
           // table header
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             decoration: BoxDecoration(
               color: DiiColors.blue.withValues(alpha: 0.04),
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(14)),
-              border: Border(
-                bottom: BorderSide(color: DiiColors.border),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(14),
               ),
+              border: Border(bottom: BorderSide(color: DiiColors.border)),
             ),
             child: Row(
               children: [
                 const SizedBox(width: 46 + 14),
                 Expanded(
                   flex: 4,
-                  child: Text('STUDENT',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'STUDENT',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 Expanded(
                   flex: 3,
-                  child: Text('CONTACT',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'CONTACT',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 Expanded(
                   flex: 2,
-                  child: Text('PROGRAM',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'PROGRAM',
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
                 SizedBox(
                   width: 140,
-                  child: Text('ACTIONS',
-                      textAlign: TextAlign.right,
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        color: DiiColors.textSecondary,
-                        letterSpacing: 1.2,
-                      )),
+                  child: Text(
+                    'ACTIONS',
+                    textAlign: TextAlign.right,
+                    style: GoogleFonts.inter(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: DiiColors.textSecondary,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -429,7 +654,8 @@ class _StudentsPageState extends State<StudentsPage> {
         children: [
           // avatar
           Container(
-            width: 46, height: 46,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
               color: u.isBlocked ? DiiColors.textDisabled : DiiColors.blue,
               shape: BoxShape.circle,
@@ -470,7 +696,9 @@ class _StudentsPageState extends State<StudentsPage> {
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 2),
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: DiiColors.danger,
                           borderRadius: BorderRadius.circular(4),
@@ -509,8 +737,11 @@ class _StudentsPageState extends State<StudentsPage> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.email_outlined,
-                        size: 12, color: DiiColors.textSecondary),
+                    const Icon(
+                      Icons.email_outlined,
+                      size: 12,
+                      color: DiiColors.textSecondary,
+                    ),
                     const SizedBox(width: 5),
                     Expanded(
                       child: Text(
@@ -529,8 +760,11 @@ class _StudentsPageState extends State<StudentsPage> {
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      const Icon(Icons.phone_outlined,
-                          size: 12, color: DiiColors.textSecondary),
+                      const Icon(
+                        Icons.phone_outlined,
+                        size: 12,
+                        color: DiiColors.textSecondary,
+                      ),
                       const SizedBox(width: 5),
                       Text(
                         u.phone!,
@@ -591,9 +825,7 @@ class _StudentsPageState extends State<StudentsPage> {
                 ),
                 const SizedBox(width: 4),
                 _iconAction(
-                  u.isBlocked
-                      ? Icons.lock_open_rounded
-                      : Icons.block_rounded,
+                  u.isBlocked ? Icons.lock_open_rounded : Icons.block_rounded,
                   u.isBlocked ? DiiColors.blue : DiiColors.danger,
                   u.isBlocked ? 'Unblock' : 'Block',
                   () => _toggleBlock(u),
@@ -645,7 +877,8 @@ class _StudentsPageState extends State<StudentsPage> {
       child: Row(
         children: [
           Container(
-            width: 48, height: 48,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
               color: u.isBlocked ? DiiColors.textDisabled : DiiColors.blue,
               shape: BoxShape.circle,
@@ -683,17 +916,21 @@ class _StudentsPageState extends State<StudentsPage> {
                       const SizedBox(width: 6),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: DiiColors.danger,
                           borderRadius: BorderRadius.circular(4),
                         ),
-                        child: const Text('BLOCKED',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w900,
-                            )),
+                        child: const Text(
+                          'BLOCKED',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
                     ],
                   ],
@@ -722,8 +959,12 @@ class _StudentsPageState extends State<StudentsPage> {
           ),
           Column(
             children: [
-              _iconAction(Icons.visibility_outlined, DiiColors.blue,
-                  'View', () => _showStudentProfile(u)),
+              _iconAction(
+                Icons.visibility_outlined,
+                DiiColors.blue,
+                'View',
+                () => _showStudentProfile(u),
+              ),
               const SizedBox(height: 4),
               _iconAction(
                 u.isBlocked ? Icons.lock_open_rounded : Icons.block_rounded,
@@ -746,52 +987,63 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   Widget _empty() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 100, height: 100,
-              decoration: BoxDecoration(
-                color: DiiColors.blue.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(Icons.people_outline_rounded,
-                  size: 50, color: DiiColors.blue.withValues(alpha: 0.4)),
-            ),
-            const SizedBox(height: 20),
-            Text('No students found',
-                style: GoogleFonts.interTight(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                  color: DiiColors.blue,
-                )),
-            const SizedBox(height: 6),
-            const Text('Students appear here once they sign up',
-                style: TextStyle(color: DiiColors.textSecondary)),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 100,
+          height: 100,
+          decoration: BoxDecoration(
+            color: DiiColors.blue.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            Icons.people_outline_rounded,
+            size: 50,
+            color: DiiColors.blue.withValues(alpha: 0.4),
+          ),
         ),
-      );
+        const SizedBox(height: 20),
+        Text(
+          'No students found',
+          style: GoogleFonts.interTight(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: DiiColors.blue,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Students appear here once they sign up',
+          style: TextStyle(color: DiiColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 
   Widget _error() => Container(
-        padding: const EdgeInsets.all(60),
-        alignment: Alignment.center,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off_rounded,
-                size: 64, color: DiiColors.textDisabled),
-            const SizedBox(height: 12),
-            const Text('Could not load students'),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => setState(_reload),
-              child: const Text('Retry'),
-            ),
-          ],
+    padding: const EdgeInsets.all(60),
+    alignment: Alignment.center,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(
+          Icons.cloud_off_rounded,
+          size: 64,
+          color: DiiColors.textDisabled,
         ),
-      );
+        const SizedBox(height: 12),
+        const Text('Could not load students'),
+        const SizedBox(height: 12),
+        ElevatedButton(
+          onPressed: () => setState(_reload),
+          child: const Text('Retry'),
+        ),
+      ],
+    ),
+  );
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -811,10 +1063,9 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
   @override
   void initState() {
     super.initState();
-    _history = context
-        .read<BorrowingsRepository>()
-        .listForStaff()
-        .then((r) => r is Ok<List<Borrowing>> ? r : null);
+    _history = context.read<BorrowingsRepository>().listForStaff().then(
+      (r) => r is Ok<List<Borrowing>> ? r : null,
+    );
   }
 
   @override
@@ -831,19 +1082,18 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
           children: [
             // header
             Container(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 22, vertical: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   colors: [DiiColors.blue, DiiColors.deep],
                 ),
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(18)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 52, height: 52,
+                    width: 52,
+                    height: 52,
                     decoration: const BoxDecoration(
                       color: DiiColors.yellow,
                       shape: BoxShape.circle,
@@ -885,11 +1135,11 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
-                      color: u.isBlocked
-                          ? DiiColors.danger
-                          : DiiColors.yellow,
+                      color: u.isBlocked ? DiiColors.danger : DiiColors.yellow,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -905,8 +1155,7 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
                   const SizedBox(width: 8),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close_rounded,
-                        color: Colors.white),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
                 ],
               ),
@@ -930,14 +1179,23 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
 
                     _sectionHeader('Program'),
                     const SizedBox(height: 10),
-                    _infoRow(Icons.school_outlined, 'Department',
-                        u.department ?? '—'),
+                    _infoRow(
+                      Icons.school_outlined,
+                      'Department',
+                      u.department ?? '—',
+                    ),
                     const SizedBox(height: 8),
-                    _infoRow(Icons.timeline_rounded, 'Year',
-                        u.year == null ? '—' : 'Year ${u.year}'),
+                    _infoRow(
+                      Icons.timeline_rounded,
+                      'Year',
+                      u.year == null ? '—' : 'Year ${u.year}',
+                    ),
                     const SizedBox(height: 8),
-                    _infoRow(Icons.bookmark_outline_rounded, 'Borrow Limit',
-                        '${u.borrowLimit} books'),
+                    _infoRow(
+                      Icons.bookmark_outline_rounded,
+                      'Borrow Limit',
+                      '${u.borrowLimit} books',
+                    ),
                     const SizedBox(height: 18),
 
                     _sectionHeader('Borrow History'),
@@ -953,8 +1211,10 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
                         }
                         final ok = snap.data;
                         if (ok == null) {
-                          return const Text('Could not load history',
-                              style: TextStyle(color: DiiColors.textSecondary));
+                          return const Text(
+                            'Could not load history',
+                            style: TextStyle(color: DiiColors.textSecondary),
+                          );
                         }
                         final rows = ok.data
                             .where((b) => b.userId == u.id)
@@ -970,10 +1230,11 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
                             ),
                             child: Row(
                               children: [
-                                Icon(Icons.history_rounded,
-                                    color: DiiColors.blue
-                                        .withValues(alpha: 0.4),
-                                    size: 20),
+                                Icon(
+                                  Icons.history_rounded,
+                                  color: DiiColors.blue.withValues(alpha: 0.4),
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 10),
                                 const Text(
                                   'No borrow history yet',
@@ -1011,7 +1272,8 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
     return Row(
       children: [
         Container(
-          width: 3, height: 14,
+          width: 3,
+          height: 14,
           decoration: BoxDecoration(
             color: DiiColors.yellow,
             borderRadius: BorderRadius.circular(2),
@@ -1062,14 +1324,15 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
   }
 
   Widget _historyRow(Borrowing b) {
-    final isOverdue = b.isOverdue;
+    final returnedLate = b.isReturned && b.dueAt != null && b.returnedAt != null && b.returnedAt!.isAfter(b.dueAt!);
+    final isOverdue = b.isOverdue || returnedLate;
     final statusColor = isOverdue
         ? DiiColors.danger
         : b.isReturned
-            ? DiiColors.blue
-            : b.isPending
-                ? DiiColors.yellow
-                : DiiColors.blue;
+        ? DiiColors.blue
+        : b.isPending
+        ? DiiColors.yellow
+        : DiiColors.blue;
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1085,16 +1348,19 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
       child: Row(
         children: [
           Container(
-            width: 42, height: 58,
+            width: 42,
+            height: 58,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(6),
               color: DiiColors.blue.withValues(alpha: 0.08),
             ),
             clipBehavior: Clip.antiAlias,
             child: b.bookCover != null && b.bookCover!.isNotEmpty
-                ? Image.network(b.bookCover!,
+                ? Image.network(
+                    b.bookCover!,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _miniFallback())
+                    errorBuilder: (_, __, ___) => _miniFallback(),
+                  )
                 : _miniFallback(),
           ),
           const SizedBox(width: 12),
@@ -1124,14 +1390,13 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 8, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: statusColor,
               borderRadius: BorderRadius.circular(5),
             ),
             child: Text(
-              b.status.name.toUpperCase(),
+              returnedLate ? 'RETURNED LATE' : b.status.name.toUpperCase(),
               style: GoogleFonts.inter(
                 color: statusColor == DiiColors.yellow
                     ? DiiColors.blue
@@ -1148,10 +1413,13 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
   }
 
   Widget _miniFallback() => Container(
-        color: DiiColors.blue,
-        child: const Icon(Icons.menu_book_rounded,
-            color: DiiColors.yellow, size: 18),
-      );
+    color: DiiColors.blue,
+    child: const Icon(
+      Icons.menu_book_rounded,
+      color: DiiColors.yellow,
+      size: 18,
+    ),
+  );
 
   String _label(Borrowing b) {
     if (b.returnedAt != null) return 'Returned ${_date(b.returnedAt!)}';
@@ -1160,8 +1428,20 @@ class _StudentProfileDialogState extends State<_StudentProfileDialog> {
   }
 
   String _date(DateTime d) {
-    const months = ['Jan','Feb','Mar','Apr','May','Jun',
-                    'Jul','Aug','Sep','Oct','Nov','Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return '${d.day} ${months[d.month - 1]}';
   }
 

@@ -1,0 +1,4 @@
+student_number,name,email,department,course,year,photo_url
+990000101,DEMO Student One,990000101@demo.dii.invalid,Computer Science,BSc Computer Science,2,
+990000102,DEMO Student Two,990000102@demo.dii.invalid,Data Science,BSc Data Science,3,
+990000103,DEMO Student Three,990000103@demo.dii.invalid,Artificial Intelligence,BSc Artificial Intelligence,2,

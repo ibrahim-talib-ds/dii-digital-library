@@ -1,12 +1,11 @@
 {
-    "name": "dii_library",
-    "short_name": "dii_library",
+    "name": "DII Digital Library",
+    "short_name": "DII Library",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#F5F7F8",
+    "theme_color": "#0A1E5C",
+    "description": "The digital library for Dushanbe Innovation Institute.",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -43,7 +43,8 @@ class _MyBooksPageState extends State<MyBooksPage> {
     return ResponsiveShell(
       currentRoute: DiiRoutes.myBooks,
       child: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1000),
             child: Padding(

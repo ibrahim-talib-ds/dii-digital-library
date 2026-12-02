@@ -1,232 +1,113 @@
-# DII Digital Library v2 — Progress Log
+# DII Digital Library — Release Audit
 
-**Project root:** ~/Projects/DII_Library_v2
-**Backend:** FastAPI on port 8002
-**Frontend:** Flutter Web on port 5050
-**Postgres:** localhost:5432 · db=dii_library · user=ibrahim · password=1542004ibrahim
-**Last updated:** Oct 14, 2026
+**Project:** DII Digital Library
+**Frontend:** Flutter Web / Android
+**Backend:** FastAPI
+**Database:** PostgreSQL
+**Last audited:** 2026-12-02
 
----
+## Current implementation
 
-## OVERALL STATUS
+- Student, librarian and administrator role flows.
+- JWT authentication with refresh-token rotation.
+- Book catalogue, search, category filtering and pagination.
+- Borrow requests, approvals, rejection, issue and return workflows.
+- Per-copy barcode identifiers and ISBN lookup.
+- Saved books, user profiles, messages and AI chat history.
+- Database-backed notifications with SSE unread-count updates.
+- Administrative reports and user management.
+- Responsive phone, tablet and desktop navigation/layouts.
 
-Backend: 100% complete. 32 endpoints, all tested.
-Frontend: ~90% complete. All pages built, flutter analyze clean.
+## Work completed in this release audit
 
-Next: end-to-end test, polish, deploy.
+- Corrected the duplicate YAML key that prevented Flutter analysis.
+- Replaced the default counter-template test with responsive breakpoint tests.
+- Added a full notifications page instead of a placeholder route.
+- Registered the existing session-clear page and made it clear the in-memory auth state through the normal logout flow.
+- Added tablet-specific stacking for the profile cards.
+- Added invitation-code protection to librarian self-registration. Configure `LIBRARIAN_SIGNUP_CODE` in the backend environment before staff self-registration can be used.
+- Corrected AI conversation history so stored assistant replies are sent to the AI provider with the assistant role.
+- Added validation for malformed AI conversation IDs and stopped returning raw upstream error details.
+- Added follow-up Alembic migrations for `students_roster`, `saved_books`, `messages`, the book `copy_ids` JSONB column and the borrowing integrity indexes. They are safe for databases where these objects were previously created manually.
+- Hardened barcode lookup against SQL injection.
+- Added row-level locking and database uniqueness guards around borrow approvals, direct issue and returns to prevent concurrent over-issuing.
+- Restricted the authenticated PDF proxy to HTTPS public hosts and bounded its download size.
+- Added a backend Dockerfile and a Compose API service with health-checked database startup.
+- Added safe CLI bootstrap for the first administrator and CSV import for the student signup roster.
+- Updated the web app manifest to use DII branding and allow device rotation.
+- Rewrote setup and release documentation. Removed credential examples from this progress log.
 
----
+## Verification performed
 
-## TEST ACCOUNTS
+- `flutter analyze`: passed with no issues.
+- `flutter test`: passed (3 responsive breakpoint tests).
+- Backend `compileall`: passed.
+- Backend unit tests: passed (2 password-hashing tests).
+- Alembic migration upgrade: passed; metadata comparison is clean.
+- Docker Compose configuration validation: passed.
+- FastAPI local health check: passed with database reachable.
+- Flutter Web release build: passed.
+- FastAPI import: passed.
+- Librarian signup schema rejects requests without an invitation code.
+- Existing local PostgreSQL database is upgraded to migration head `b9d23e45f607`; `alembic check` reports no schema drift.
 
-| Role | Student # | Password |
-|---|---|---|
-| Admin | 240023018 | 1542004ibrahim |
-| Student | 240023001 | test1234 |
+## Remaining release gates
 
-Admin name: Ibrahim Talib
+1. Run the new Alembic migration on a clean PostgreSQL database and verify the full schema from migrations alone.
+2. Run role-based end-to-end tests against a disposable database: student signup/login, request, approval, issue/return, notifications, staff/admin permissions and saved books.
+3. Test the web app visually at common phone, tablet portrait/landscape and desktop widths.
+4. Build and smoke-test a release web bundle and Android APK against the intended production API.
+5. Provision the production API and PostgreSQL service. The current Render blueprint only deploys the frontend.
+6. Configure production CORS, JWT secret, librarian invitation code, Groq key (optional) and durable upload storage.
+7. Configure a private `LIBRARIAN_SIGNUP_CODE` before enabling staff self-registration. The local JWT secret was regenerated in the ignored `backend/.env`; restart any already-running API process to activate it.
+8. Rotate any credentials that were ever stored in source-controlled documentation or shared outside the trusted development environment.
 
----
+## Important environment rules
 
-## BACKEND (FastAPI on 8002)
+- Never commit `backend/.env` or production secrets.
+- Keep the user's existing uncommitted changes in `backend/app/routers/books.py`; this file was modified before this audit and its changes were preserved.
+- Compose database credentials are local-development defaults only.
 
-Files under backend/app/:
-- config.py       — pydantic-settings from .env
-- database.py     — SQLModel engine + get_session
-- models/         — 8 SQLModel classes + enums
-- schemas/        — 7 Pydantic schemas
-- auth/           — password (bcrypt), tokens (JWT), deps (CurrentUser/StaffUser/AdminUser)
-- routers/        — 7 routers: auth, categories, books, borrowings, notifications, users, reports
-- main.py         — FastAPI app, CORS, all routers
+## Website polish — December 2026
 
-Endpoints (all verified with curl):
+- Added a global selectable text region for browser copy/paste throughout the Flutter web application.
+- Added a per-message copy action to Ibro AI chat.
+- Created transparent DII Library wordmark and standalone icon assets, with light and dark wordmark variants.
+- Replaced branding on splash, login and desktop/tablet sidebar; updated PWA icons and browser favicon.
+- Rebuilt the web app against the project API on port 8004 for local/LAN browser testing.
 
-Auth
-- POST /auth/signup, /auth/login, /auth/refresh, /auth/logout
 
-Categories
-- GET /categories, GET /categories/{id}
-- POST /categories (staff), PATCH /categories/{id} (staff), DELETE /categories/{id} (admin)
+## December 2026 - Student identity-based registration
+- Student signup now performs an automatic roster lookup after the student number is entered (with a manual retry button).
+- Roster confirmation displays the official name, student number, email, department, course, academic year, and profile photo when one is supplied; initials are used when no photo is available.
+- Signup API accepts only student number and password. The backend re-reads the roster and sets the account identity fields from the official record, preventing browser-submitted names/courses/years from overriding roster data.
+- Added optional course and photo_url fields to the student roster, user course profile, CSV import script, and roster template. Applied Alembic migration c2e34f56a789.
+- Disabled the legacy standalone signup form so all student registrations use the verified roster flow.
+- Frontend static analysis passes; responsive widget tests pass 3/3; production web build is being refreshed.
 
-Books
-- GET /books (search, category, available, page, size)
-- GET /books/{id}
-- POST /books (staff) — available_copies = total_copies
-- PATCH /books/{id} (staff) — adjusts available_copies on total change
-- DELETE /books/{id} (admin, soft delete)
 
-Borrowings
-- POST /borrowings (student) — creates pending + notifies staff
-- GET /borrowings/mine (student)
-- GET /borrowings (staff, filter by status)
-- POST /borrowings/{id}/approve (staff, body {days}) — due_at, avail-1, notify
-- POST /borrowings/{id}/reject (staff) — notify
-- POST /borrowings/{id}/return (staff) — avail+1, notify
+## December 2026 - User-provided Digital Library branding and account directory
+- Replaced the previous generated logo with the exact `/home/ibrahim/Desktop/digital_library.png` artwork throughout the Flutter app, login/splash/home/sidebar branding, favicon, and PWA icons. Added white logo backplates where needed for contrast on navy backgrounds.
+- Account Directory is now available from staff navigation. It lists registered accounts with name, student number, email, role, and status; librarians get read-only access and admins retain block/unblock controls.
+- Verified current database contents: 4 registered accounts (2 students, 2 librarians), no admin-role account. Student roster currently contains 2 records.
+- Passwords are stored as one-way hashes and are not retrievable; use a password reset to set a new one.
 
-Notifications
-- GET /notifications
-- POST /notifications/{id}/read, POST /notifications/read-all
-- GET /notifications/stream — SSE with unread count
 
-Users
-- GET /users (staff)
-- GET /users/{id} (self or staff)
-- PATCH /users/{id} (self or admin)
-- POST /users/{id}/block (admin), /unblock (admin)
+## December 2026 - Final presentation polish
+- Reworked the responsive navigation shell with a draggable resize gutter for both tablet and desktop. Sidebar widths are saved in local preferences and restored across route changes/restarts; compact icon-only mode activates at narrow widths.
+- Improved tablet home layout by moving the discovery/search rail below the book feed, preserving readable content width in portrait and landscape layouts.
+- Renamed the library AI assistant to NOVA across the navigation, chat screen, and floating assistant entry points.
+- Notification bell now opens the full notification centre directly; selecting a notification routes to its associated chat, request, loan/return, or history destination.
+- Replaced the external PDF-launch placeholder with the pdfrx embedded reader so books render inside the app with in-app scrolling, zoom, and text selection.
+- Flutter static analysis passed with no issues; widget tests passed 3/3; release web build completed successfully. `git diff --check` passed and the local web server returned HTTP 200 for the home page and compiled app bundle.
 
-Reports
-- GET /reports/summary, /reports/overdue, /reports/popular
 
----
-
-## DATABASE (PostgreSQL 17.6)
-
-- 8 tables via Alembic migration a17a93e28fee
-- Enums: user_role, user_status, borrow_status, notification_type
-- Triggers: set_updated_at on users/books/categories/borrowings
-- Seeded: 6 categories, 10 settings
-
----
-
-## FRONTEND (Flutter Web on 5050)
-
-Files under frontend/lib/:
-- core/            — colors, theme, config, constants, breakpoints, result
-- data/api/        — api_client (auto-refresh JWT), api_exception, token_store
-- data/models/     — 8 typed models
-- data/repositories/ — 7 repos
-- state/           — auth_state, notifications_state (SSE)
-- ui/layout/       — responsive_shell, app_sidebar, app_bottom_nav
-- ui/components/   — book_card, borrowing_card, user_avatar, notification_bell
-- ui/pages/        — all feature pages
-- router/          — go_router config with auth guards
-
-Pages built:
-- SplashPage
-- LoginPage (student number + password)
-- SignupPage
-- HomePage (hero, stats, category grid, book sections)
-- BrowsePage (search, category chips, availability filter, pagination)
-- BookDetailsPage (cover, meta, request button)
-- MyBooksPage (active + pending)
-- HistoryPage (returned + rejected)
-- ProfilePage (view/edit self, sign out)
-- librarian/BorrowRequestsPage (approve with days dialog, reject)
-- librarian/ReceiveReturnPage (mark returned)
-- librarian/ManageBooksPage (add/edit/delete + editor dialog)
-- librarian/StudentsPage (list + history sheet + block/unblock)
-- admin/ManageUsersPage (all users, role filters, block/unblock)
-- admin/ManageLibrariansPage
-- admin/ReportsPage (8 stat cards + popular + overdue)
-- components/NotificationBell (bell + badge + dropdown + SSE live updates)
-
----
-
-## NOTIFICATIONS — CONFIRMED WORKING
-
-| Event | Recipient | Status |
-|---|---|---|
-| Student requests | Every librarian + admin | ✅ |
-| Approve | Student | ✅ |
-| Reject | Student | ✅ |
-| Return | Student | ✅ |
-
-Real-time badge via SSE (Server-Sent Events).
-
-This was the exact feature that failed in the Firebase version.
-
----
-
-## DESIGN SYSTEM — 3-COLOR PALETTE
-
-- White    — surfaces, cards
-- Blue     #0A1E5C — primary brand
-- Yellow   #FFC107 — accent only
-- Red      #B3261E — ONLY for OUT/OVERDUE/danger
-
-Legacy names (green, purple, cyan) alias to blue.
-Categories alternate blue/yellow.
-Hover lift on cards, staggered fade-in animations.
-
----
-
-## TEST DATA
-
-3 books in Computer Science with real Open Library covers:
-- CS-001 Clean Code (5 copies)
-- CS-002 The Pragmatic Programmer (2 copies)
-- CS-003 Introduction to Algorithms (5 copies)
-
----
-
-## IMMEDIATE NEXT
-
-1. Full end-to-end test pass
-   - Login as admin → check every page
-   - Add/edit/delete a book
-   - Signup new student
-   - Student requests → admin approves with days → admin marks returned
-   - Confirm notifications fire everywhere
-   - Block / unblock a student
-
-2. Polish
-   - Check hero on phone widths
-   - Empty / loading / error states
-   - Build APK, test on Android phone
-
-3. Deploy
-   - Backend → Fly.io / Railway
-   - DB → Neon or Fly Postgres
-   - Frontend → GitHub Pages or Fly static
-
----
-
-## ENVIRONMENT QUIRKS
-
-1. Postgres 17.6 compiled from source at ~/Databases/postgresql-build
-   - system pg 16 cluster exists but DOWN — ignore it
-
-2. Terminal truncation
-   - Long heredocs get cut when pasting
-   - Use Python-writer method for files over ~40 lines
-
-3. datetime defaults
-   - Use datetime.now(timezone.utc), not datetime.utcnow
-
-4. Alembic autogenerate
-   - Add `import sqlmodel` after `from alembic import op`
-
-5. passlib + bcrypt 4.x
-   - Use bcrypt directly (backend/app/auth/password.py)
-
-6. google_fonts
-   - Pin to 6.3.3 (9.0.0 pulls in a broken material_ui package)
-
-7. DWDS Chrome debug
-   - `flutter run -d chrome` often times out
-   - Use `flutter run -d web-server --web-port=5050` instead
-
-8. Ports in use
-   - 8000 ZanNext, 8001 DII Suggestion, 5050 Flutter, 8002 THIS BACKEND
-
----
-
-## RUN COMMANDS
-
-Backend:
-  cd ~/Projects/DII_Library_v2/backend
-  source .venv/bin/activate
-  uvicorn app.main:app --reload --port 8002
-  → Swagger at http://localhost:8002/docs
-
-Frontend:
-  cd ~/Projects/DII_Library_v2/frontend
-  flutter run -d web-server --web-port=5050
-  → http://localhost:5050
-
-Reset admin password:
-  python3 -c "import bcrypt,psycopg; pw=bcrypt.hashpw(b'1542004ibrahim', bcrypt.gensalt(12)).decode(); c=psycopg.connect('postgresql://ibrahim:1542004ibrahim@localhost:5432/dii_library', autocommit=True); c.cursor().execute('UPDATE users SET password_hash=%s WHERE student_number=%s',(pw,'240023018')); print('done')"
-
----
-
-END OF PROGRESS LOG
+## December 2026 - PDF reader and book catalog workflow
+- Fixed the in-app PDF loading path: the reader now uses the authenticated DII API proxy instead of fetching third-party PDF hosts directly from the browser, avoiding external CORS restrictions.
+- Reworked the PDF proxy to stream content, forward HTTP Range requests and return 206 Partial Content responses; increased the supported file limit to 100 MB. Verified the supplied Stuart Russell / Peter Norvig PDF through the proxy with a real 1 KB range request: HTTP 206, application/pdf, valid %PDF signature, and correct Content-Range for the 38,362,011-byte file.
+- Added ISBN-10 / ISBN-13 check-digit validation and normalization on create, update and metadata lookup. ISBN remains optional.
+- Book registration now distinguishes publisher ISBN, DII library accession code, and per-physical-copy barcode. New books receive a unique DII-YY-XXXXXX code when the librarian leaves it blank; each copy receives a distinct suffix barcode.
+- Replaced decorative pseudo-barcodes with real Code 128 symbols. Manage Books now includes a Copy barcodes view showing each physical copy and its circulation status.
+- Copy quantity changes now create/remove actual copy records. Reductions are rejected if they would remove copies currently on loan/unavailable. Existing library codes are protected after physical copy barcodes exist.
+- Added docs/04_BOOK_CATALOG_AND_BARCODE.md explaining the workflow for librarians and teachers.
+- Backend unit tests: 7 passed (including ISBN validation); frontend analysis: no issues found; responsive widget tests: 3 passed; final release web build completed successfully. The supplied 38.36 MB PDF was range-tested through the authenticated proxy and returned HTTP 206 with a valid PDF signature.

@@ -1,17 +1,24 @@
 import math
 import uuid
+import ipaddress
+import json
+import socket
+import secrets
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from typing import Annotated, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 import httpx
-from fastapi.responses import StreamingResponse
-from sqlalchemy import or_, func
+from fastapi.responses import Response, StreamingResponse
+from sqlalchemy import or_, func, text
 from sqlmodel import Session, select
 
+from app.config import settings
 from app.database import get_session
 from app.models import Book, Category, SavedBook
 from app.schemas import BookIn, BookUpdateIn, BookOut, BookListOut
+from app.schemas.book import normalize_isbn
 from app.auth.deps import CurrentUser, StaffUser, AdminUser
 
 
@@ -21,9 +28,11 @@ router = APIRouter(prefix="/books", tags=["books"])
 # ═══════════════════════════════════════════════════════════════
 # helpers
 # ═══════════════════════════════════════════════════════════════
-def _to_out(book: Book, cat_name: Optional[str]) -> BookOut:
+def _to_out(book: Book, cat_name: Optional[str], category_names: Optional[list[str]] = None) -> BookOut:
     out = BookOut.model_validate(book)
     out.category_name = cat_name
+    out.category_ids = [str(x) for x in (book.category_ids or ([book.category_id] if book.category_id else []))]
+    out.category_names = category_names or ([cat_name] if cat_name else [])
     return out
 
 
@@ -66,12 +75,17 @@ def list_books(
             func.coalesce(func.lower(Book.description), '').like(like),
         ]
         if cat_ids:
-            conditions.append(Book.category_id.in_(cat_ids))
+            category_filter_ids = [str(cid) for cid in cat_ids]
+            conditions.append(or_(
+                Book.category_id.in_(cat_ids),
+                text("category_ids ?| string_to_array(:category_search_ids, ',')")
+                    .params(category_search_ids=','.join(category_filter_ids)),
+            ))
 
         stmt = stmt.where(or_(*conditions))
 
     if category:
-        stmt = stmt.where(Book.category_id == category)
+        stmt = stmt.where(or_(Book.category_id == category, text("category_ids @> CAST(:category_filter AS jsonb)").params(category_filter=json.dumps([str(category)]))))
 
     if available is True:
         stmt = stmt.where(Book.available_copies > 0)
@@ -84,8 +98,11 @@ def list_books(
     stmt = stmt.order_by(Book.title).offset((page - 1) * size).limit(size)
     books = session.exec(stmt).all()
 
-    cat_map = _fetch_categories(session, [b.category_id for b in books if b.category_id])
-    items = [_to_out(b, cat_map.get(b.category_id)) for b in books]
+    all_category_ids = list(dict.fromkeys(
+        str(cid) for b in books for cid in (b.category_ids or ([b.category_id] if b.category_id else []))
+    ))
+    cat_map = _fetch_categories(session, [uuid.UUID(cid) for cid in all_category_ids])
+    items = [_to_out(b, cat_map.get(b.category_id), [cat_map[cid] for cid in [uuid.UUID(str(x)) for x in (b.category_ids or ([b.category_id] if b.category_id else []))] if cid in cat_map]) for b in books]
 
     return BookListOut(items=items, total=total, page=page, size=size)
 
@@ -100,11 +117,67 @@ def list_books(
 # ═══════════════════════════════════════════════════════════════
 # GET /books/lookup-isbn — fetch book info from Google Books
 # ═══════════════════════════════════════════════════════════════
+
+
+# ═══════════════════════════════════════════════════════════════
+# AI helper — generates a short book description using Groq
+# ═══════════════════════════════════════════════════════════════
+async def _generate_description_with_groq(
+    title: str | None,
+    author: str | None,
+    pages: int | None,
+) -> str | None:
+    if not title:
+        return None
+    if not settings.groq_api_key:
+        return None
+
+    prompt = (
+        f"Write a short, professional 2-sentence description "
+        f"(max 200 characters) for the book titled '{title}'"
+        f"{', by ' + author if author else ''}"
+        f"{f', {pages} pages' if pages else ''}. "
+        f"Be factual and concise. Do not use quotes or markdown."
+    )
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            r = await client.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {settings.groq_api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": "llama-3.1-8b-instant",
+                    "messages": [
+                        {"role": "system", "content": "You are a librarian. You write short, factual book descriptions."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "temperature": 0.5,
+                    "max_tokens": 120,
+                },
+            )
+            if r.status_code == 200:
+                data = r.json()
+                text = data["choices"][0]["message"]["content"].strip()
+                # trim to 250 chars max
+                return text[:250]
+    except Exception:
+        pass
+    return None
+
+
 @router.get("/lookup-isbn")
 async def lookup_isbn(
     isbn: str,
     _user: CurrentUser,
 ):
+    try:
+        isbn = normalize_isbn(isbn)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
+
     # Try Google Books FIRST (more reliable for modern ISBNs)
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
@@ -183,7 +256,9 @@ async def lookup_isbn(
                     "pages":       data.get("number_of_pages"),
                     "language":    (data.get("languages") or [{}])[0].get("key", "").split("/")[-1] if data.get("languages") else None,
                     "isbn":        isbn,
-                    "description": desc,
+                    "description": desc or await _generate_description_with_groq(
+                        data.get("title"), author, data.get("number_of_pages")
+                    ),
                     "cover_url":   cover,
                     "categories":  data.get("subjects", [])[:5],
                 }
@@ -192,6 +267,101 @@ async def lookup_isbn(
 
     raise HTTPException(status.HTTP_404_NOT_FOUND,
                         "Book not found for this ISBN. Try another ISBN or type the details manually.")
+
+
+@router.get("/proxy-pdf")
+async def proxy_pdf(
+    url: str,
+    request: Request,
+    _user: CurrentUser,
+):
+    """Authenticated, range-aware PDF proxy for the in-app reader.
+
+    The browser only contacts our API (same CORS policy as the rest of the
+    library). The upstream host is validated before the server makes a request.
+    """
+    parsed = urlsplit(url)
+    if parsed.scheme != "https" or not parsed.hostname:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only HTTPS PDF URLs are allowed")
+
+    host = parsed.hostname.lower()
+    if host == "localhost" or host.endswith((".localhost", ".local")):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Local addresses are not allowed")
+
+    try:
+        addresses = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+        if not addresses or any(
+            not ipaddress.ip_address(item[4][0]).is_global for item in addresses
+        ):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Private network addresses are not allowed")
+    except HTTPException:
+        raise
+    except (OSError, ValueError):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Could not validate PDF host")
+
+    max_bytes = 100 * 1024 * 1024
+    upstream_headers = {"Accept": "application/pdf,application/octet-stream;q=0.9", "Accept-Encoding": "identity"}
+    range_header = request.headers.get("range")
+    if range_header:
+        upstream_headers["Range"] = range_header
+
+    client = httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=15.0), follow_redirects=False)
+    try:
+        upstream = await client.send(
+            client.build_request("GET", url, headers=upstream_headers),
+            stream=True,
+        )
+        if upstream.status_code not in (200, 206):
+            await upstream.aclose()
+            await client.aclose()
+            if 300 <= upstream.status_code < 400:
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "The PDF host redirected the file request")
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"PDF host returned HTTP {upstream.status_code}")
+
+        content_type = upstream.headers.get("content-type", "").lower()
+        if "pdf" not in content_type and not url.lower().split("?", 1)[0].endswith(".pdf"):
+            await upstream.aclose()
+            await client.aclose()
+            raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "The requested file is not a PDF")
+
+        declared_size = int(upstream.headers.get("content-length", "0") or 0)
+        if declared_size > max_bytes:
+            await upstream.aclose()
+            await client.aclose()
+            raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "PDF exceeds the 100 MB limit")
+
+        response_headers = {
+            "Content-Disposition": "inline",
+            "Accept-Ranges": upstream.headers.get("accept-ranges", "bytes"),
+            "Cache-Control": "private, max-age=300",
+        }
+        for header in ("content-range", "content-length", "etag", "last-modified"):
+            if header in upstream.headers:
+                response_headers[header] = upstream.headers[header]
+
+        async def stream_pdf():
+            sent = 0
+            try:
+                async for chunk in upstream.aiter_raw():
+                    sent += len(chunk)
+                    if sent > max_bytes:
+                        break
+                    yield chunk
+            finally:
+                await upstream.aclose()
+                await client.aclose()
+
+        return StreamingResponse(
+            stream_pdf(),
+            status_code=upstream.status_code,
+            media_type="application/pdf",
+            headers=response_headers,
+        )
+    except HTTPException:
+        raise
+    except httpx.HTTPError:
+        await client.aclose()
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not retrieve the PDF")
 
 
 @router.get("/{book_id}", response_model=BookOut)
@@ -209,7 +379,12 @@ def get_book(
         cat = session.get(Category, book.category_id)
         cat_name = cat.name if cat else None
 
-    return _to_out(book, cat_name)
+    names = []
+    for category_id in (book.category_ids or ([book.category_id] if book.category_id else [])):
+        category = session.get(Category, category_id)
+        if category:
+            names.append(category.name)
+    return _to_out(book, cat_name, names)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -221,32 +396,40 @@ def create_book(
     session: Annotated[Session, Depends(get_session)],
     user: StaffUser,
 ):
-    # optional category check
-    cat_name = None
-    if body.category_id:
-        cat = session.get(Category, body.category_id)
-        if not cat:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Category not found")
-        cat_name = cat.name
+    selected_category_ids = list(dict.fromkeys(body.category_ids or ([body.category_id] if body.category_id else [])))
+    categories = session.exec(select(Category).where(Category.id.in_(selected_category_ids))).all() if selected_category_ids else []
+    if len(categories) != len(selected_category_ids):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "One or more selected programmes were not found")
+    cat_name = categories[0].name if categories else None
 
-    # book_code uniqueness
-    if body.book_code:
-        clash = session.exec(
-            select(Book).where(Book.book_code == body.book_code)
-        ).first()
+    # A book code identifies this catalogue title/edition within DII.
+    # ISBN identifies the publisher's edition; it is not the library barcode.
+    book_code = (body.book_code or "").strip().upper() or None
+    if book_code:
+        clash = session.exec(select(Book).where(Book.book_code == book_code)).first()
         if clash:
-            raise HTTPException(status.HTTP_409_CONFLICT, "book_code already used")
+            raise HTTPException(status.HTTP_409_CONFLICT, "This library book code is already in use.")
+    else:
+        for _ in range(10):
+            candidate = f"DII-{datetime.now(timezone.utc):%y}-{secrets.token_hex(3).upper()}"
+            clash = session.exec(select(Book).where(Book.book_code == candidate)).first()
+            if not clash:
+                book_code = candidate
+                break
+        if not book_code:
+            raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Could not generate a unique library book code. Please retry.")
 
-    # Generate copy IDs (barcodes) automatically
-    generated_copies = []
-    if body.book_code:
-        for i in range(1, body.total_copies + 1):
-            generated_copies.append({
-                "id": f"{body.book_code}-{i:02d}",
-                "status": "available"
-            })
+    # Each physical copy gets its own unique barcode, even when titles share an ISBN.
+    generated_copies = [
+        {"id": f"{book_code}-{i:03d}", "status": "available"}
+        for i in range(1, body.total_copies + 1)
+    ]
 
     book_data = body.model_dump()
+    # JSONB stores UUIDs as strings; keep the legacy FK as a UUID.
+    book_data["category_ids"] = [str(category_id) for category_id in selected_category_ids]
+    book_data["category_id"] = selected_category_ids[0] if selected_category_ids else None
+    book_data["book_code"] = book_code
     book_data.pop("copy_ids", None) # prevent overriding
 
     book = Book(
@@ -259,7 +442,12 @@ def create_book(
     session.commit()
     session.refresh(book)
 
-    return _to_out(book, cat_name)
+    names = []
+    for category_id in (book.category_ids or ([book.category_id] if book.category_id else [])):
+        category = session.get(Category, category_id)
+        if category:
+            names.append(category.name)
+    return _to_out(book, cat_name, names)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -277,6 +465,13 @@ def update_book(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Book not found")
 
     data = body.model_dump(exclude_unset=True)
+    if "category_ids" in data:
+        selected = list(dict.fromkeys(data["category_ids"] or []))
+        categories = session.exec(select(Category).where(Category.id.in_(selected))).all() if selected else []
+        if len(categories) != len(selected):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "One or more selected programmes were not found")
+        data["category_ids"] = [str(category_id) for category_id in selected]
+        data["category_id"] = selected[0] if selected else None
 
     # book_code uniqueness if changed
     if "book_code" in data and data["book_code"] and data["book_code"] != book.book_code:
@@ -286,15 +481,49 @@ def update_book(
         if clash:
             raise HTTPException(status.HTTP_409_CONFLICT, "book_code already used")
 
-    # total_copies change → adjust available_copies by the delta
+    # Library book codes are stable accession identifiers. Changing one after
+    # labels have been printed would orphan existing physical-copy barcodes.
+    if "book_code" in data and data["book_code"] and data["book_code"] != book.book_code:
+        if book.copy_ids:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "This book already has copy barcodes. Its library book code cannot be changed; create a new catalogue record instead.",
+            )
+
+    # Reconcile physical copy records instead of changing counts alone.
     if "total_copies" in data and data["total_copies"] is not None:
-        old_total = book.total_copies
         new_total = data["total_copies"]
-        delta = new_total - old_total
-        book.available_copies = max(0, book.available_copies + delta)
+        copies = list(book.copy_ids or [])
+        checked_out = [c for c in copies if c.get("status") != "available"]
+        if new_total < len(checked_out):
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                f"Cannot reduce to {new_total} copies: {len(checked_out)} copies are currently on loan or otherwise unavailable.",
+            )
+        if new_total < len(copies):
+            remove_count = len(copies) - new_total
+            for index in range(len(copies) - 1, -1, -1):
+                if remove_count and copies[index].get("status") == "available":
+                    copies.pop(index)
+                    remove_count -= 1
+        elif new_total > len(copies):
+            prefix = book.book_code or f"DII-{str(book.id)[:8].upper()}"
+            used = set()
+            for copy in copies:
+                suffix = str(copy.get("id", "")).rsplit("-", 1)[-1]
+                if suffix.isdigit():
+                    used.add(int(suffix))
+            next_number = max(used, default=0) + 1
+            while len(copies) < new_total:
+                copies.append({"id": f"{prefix}-{next_number:03d}", "status": "available"})
+                next_number += 1
+        book.copy_ids = copies
+        book.total_copies = new_total
+        book.available_copies = sum(1 for c in copies if c.get("status") == "available")
 
     for k, v in data.items():
-        setattr(book, k, v)
+        if k != "total_copies":
+            setattr(book, k, v)
 
     book.updated_at = datetime.now(timezone.utc)
     session.add(book)
@@ -306,7 +535,12 @@ def update_book(
         cat = session.get(Category, book.category_id)
         cat_name = cat.name if cat else None
 
-    return _to_out(book, cat_name)
+    names = []
+    for category_id in (book.category_ids or ([book.category_id] if book.category_id else [])):
+        category = session.get(Category, category_id)
+        if category:
+            names.append(category.name)
+    return _to_out(book, cat_name, names)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -349,7 +583,13 @@ def list_saved(
         if book.category_id:
             cat = session.get(Category, book.category_id)
             cat_name = cat.name if cat else None
-        result.append(_to_out(book, cat_name))
+        category_ids = book.category_ids or ([book.category_id] if book.category_id else [])
+        category_names = []
+        for category_id in category_ids:
+            category = session.get(Category, category_id)
+            if category:
+                category_names.append(category.name)
+        result.append(_to_out(book, cat_name, category_names))
     return result
 
 
@@ -404,59 +644,7 @@ def unsave_book(
 # ═══════════════════════════════════════════════════════════════
 # GET /books/proxy-pdf — Bypass CORS for external PDFs
 # ═══════════════════════════════════════════════════════════════
-@router.get("/proxy-pdf")
-async def proxy_pdf(url: str):
-    async def stream_pdf():
-        async with httpx.AsyncClient() as client:
-            async with client.stream("GET", url, follow_redirects=True) as response:
-                response.raise_for_status()
-                async for chunk in response.aiter_bytes():
-                    yield chunk
-                    
-    return StreamingResponse(stream_pdf(), media_type="application/pdf")
 
-# ═══════════════════════════════════════════════════════════════
-@router.get("/lookup-isbn")
-async def lookup_isbn(isbn: str):
-    url = f"https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}"
-    try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
-            r = await client.get(url)
-            r.raise_for_status()
-            data = r.json()
-    except Exception as e:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                            f"Could not reach Google Books: {e}")
-
-    items = data.get("items", [])
-    if not items:
-        raise HTTPException(status.HTTP_404_NOT_FOUND,
-                            "No book found for this ISBN")
-
-    info = items[0].get("volumeInfo", {})
-
-    # cover (prefer larger)
-    image_links = info.get("imageLinks", {})
-    cover = image_links.get("thumbnail") or image_links.get("smallThumbnail")
-    if cover:
-        cover = cover.replace("http://", "https://")
-
-    return {
-        "title":       info.get("title"),
-        "subtitle":    info.get("subtitle"),
-        "author":      ", ".join(info.get("authors", [])) or None,
-        "publisher":   info.get("publisher"),
-        "published":   info.get("publishedDate"),
-        "pages":       info.get("pageCount"),
-        "language":    info.get("language"),
-        "isbn":        isbn,
-        "description": info.get("description"),
-        "cover_url":   cover,
-        "categories":  info.get("categories", []),
-    }
-
-# ═══════════════════════════════════════════════════════════════
-# GET /books/by-copy/{copy_code} — Find book by physical barcode
 # ═══════════════════════════════════════════════════════════════
 @router.get("/by-copy/{copy_code}")
 def get_book_by_copy(
@@ -467,8 +655,8 @@ def get_book_by_copy(
     # Search in the JSONB copy_ids array
     from sqlmodel import text
     stmt = select(Book).where(
-        text(f"copy_ids @> '[{{\"id\": \"{copy_code}\"}}]'::jsonb")
-    )
+        text("copy_ids @> CAST(:copy_filter AS jsonb)")
+    ).params(copy_filter=json.dumps([{"id": copy_code}]))
     book = session.exec(stmt).first()
     
     if not book:
@@ -483,5 +671,10 @@ def get_book_by_copy(
         cat = session.get(Category, book.category_id)
         cat_name = cat.name if cat else None
         
-    return _to_out(book, cat_name)
+    names = []
+    for category_id in (book.category_ids or ([book.category_id] if book.category_id else [])):
+        category = session.get(Category, category_id)
+        if category:
+            names.append(category.name)
+    return _to_out(book, cat_name, names)
 

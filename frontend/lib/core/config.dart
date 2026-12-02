@@ -1,8 +1,7 @@
-/// Runtime configuration.
+/// Compile-time API configuration.
 ///
-/// The backend base URL is compile-time configurable:
-///   flutter run --dart-define=API_BASE=http://192.168.1.5:8002
-/// Defaults to localhost so mobile emulators + desktop web work out of the box.
+/// Desktop web defaults to localhost. Android emulators should use
+/// `http://10.0.2.2:8002`; physical devices should use the computer's LAN IP.
 class ApiConfig {
   ApiConfig._();
 
@@ -12,15 +11,5 @@ class ApiConfig {
   );
 
   static const Duration requestTimeout = Duration(seconds: 20);
-  static const Duration streamTimeout  = Duration(minutes: 30);
+  static const Duration streamTimeout = Duration(minutes: 30);
 }
-  
-  /// Bypasses CORS for external images by routing through our backend
-  String? proxyImage(String? url) {
-    if (url == null || url.isEmpty) return null;
-    if (url.startsWith('/')) return url;
-    if (url.startsWith('http')) {
-      return '${ApiConfig.baseUrl}/books/proxy-image?url=${Uri.encodeComponent(url)}';
-    }
-    return url;
-  }

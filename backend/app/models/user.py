@@ -25,6 +25,7 @@ class User(SQLModel, table=True):
         sa_column=Column(SAEnum(UserStatus, name="user_status"), nullable=False),
     )
     department: Optional[str] = Field(default=None, max_length=120)
+    course: Optional[str] = Field(default=None, max_length=160)
     year: Optional[int] = Field(default=None, sa_column=Column(SmallInteger))
     phone: Optional[str] = Field(default=None, max_length=30)
     avatar_url: Optional[str] = Field(default=None)
