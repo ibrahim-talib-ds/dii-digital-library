@@ -204,7 +204,8 @@ Backend syntax and import checks:
 ```bash
 cd backend
 python -m compileall -q app alembic tests scripts
-python -m unittest discover -s tests -v
+python -m pip install pytest
+python -m pytest -q tests
 alembic check
 python -c "from app.main import app; print(len(app.routes), 'routes loaded')"
 ```
