@@ -877,17 +877,23 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                if (context.read<AuthState>().user?.isStudent ?? false)
-                  ElevatedButton.icon(
+                if (!(context.read<AuthState>().user?.isStudent ?? true)) ...[
+                  OutlinedButton.icon(
                     onPressed: _changePassword,
                     icon: const Icon(Icons.lock_reset_rounded, size: 16),
                     label: const Text('Change Password'),
-                  )
-                else
+                  ),
+                  const SizedBox(width: 12),
                   ElevatedButton.icon(
                     onPressed: () => setState(() => _editing = true),
                     icon: const Icon(Icons.edit_rounded, size: 16),
                     label: const Text('Edit Profile'),
+                  ),
+                ] else
+                  ElevatedButton.icon(
+                    onPressed: _changePassword,
+                    icon: const Icon(Icons.lock_reset_rounded, size: 16),
+                    label: const Text('Change Password'),
                   ),
               ],
             ),
