@@ -13,6 +13,7 @@ import '../../core/constants.dart';
 import '../../core/result.dart';
 import '../../data/models/user.dart';
 import '../../data/repositories/users_repository.dart';
+import '../../data/repositories/auth_repository.dart';
 import '../../state/auth_state.dart';
 import '../layout/responsive_shell.dart';
 
@@ -144,6 +145,104 @@ class _ProfilePageState extends State<ProfilePage> {
     });
   }
 
+  Future<void> _changePassword() async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    final confirm = TextEditingController();
+    var obscure = true;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Change Password'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: current,
+                  obscureText: obscure,
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: next,
+                  obscureText: obscure,
+                  decoration: const InputDecoration(
+                    labelText: 'New password (at least 10 characters)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: confirm,
+                  obscureText: obscure,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => setDialogState(() => obscure = !obscure),
+                    child: Text(obscure ? 'Show passwords' : 'Hide passwords'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Save New Password'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (accepted != true || !mounted) {
+      current.dispose();
+      next.dispose();
+      confirm.dispose();
+      return;
+    }
+    if (current.text.isEmpty ||
+        next.text.length < 10 ||
+        next.text != confirm.text) {
+      _snack(
+        'Check the current password and enter matching new passwords of at least 10 characters.',
+        DiiColors.danger,
+      );
+      current.dispose();
+      next.dispose();
+      confirm.dispose();
+      return;
+    }
+    final result = await context.read<AuthRepository>().changePassword(
+      currentPassword: current.text,
+      newPassword: next.text,
+      confirmPassword: confirm.text,
+    );
+    current.dispose();
+    next.dispose();
+    confirm.dispose();
+    if (!mounted) return;
+    switch (result) {
+      case Ok():
+        _snack('Password changed. Please sign in again.', DiiColors.blue);
+        await context.read<AuthState>().logout();
+        if (mounted) context.go(DiiRoutes.login);
+      case Err(:final error):
+        _snack(error.toString(), DiiColors.danger);
+    }
+  }
+
   Future<void> _logout() async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -173,9 +272,8 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _snack(String msg, Color color) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(msg), backgroundColor: color),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
   }
 
   @override
@@ -269,8 +367,11 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 6),
-                    child: Icon(Icons.chevron_right_rounded,
-                        size: 14, color: DiiColors.textSecondary),
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 14,
+                      color: DiiColors.textSecondary,
+                    ),
                   ),
                   Text(
                     _editing ? 'Update My Profile' : 'View Profile',
@@ -293,9 +394,8 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget _avatarCard(User u) {
     // decide what to show
     Uint8List? previewBytes = _pickedBytes;
-    final hasRemote = u.avatarUrl != null &&
-        u.avatarUrl!.isNotEmpty &&
-        !_removeAvatar;
+    final hasRemote =
+        u.avatarUrl != null && u.avatarUrl!.isNotEmpty && !_removeAvatar;
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -311,14 +411,12 @@ class _ProfilePageState extends State<ProfilePage> {
             alignment: Alignment.center,
             children: [
               Container(
-                width: 160, height: 160,
+                width: 160,
+                height: 160,
                 decoration: BoxDecoration(
                   color: DiiColors.blue.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: DiiColors.yellow,
-                    width: 3,
-                  ),
+                  border: Border.all(color: DiiColors.yellow, width: 3),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: _avatarContent(u, previewBytes, hasRemote),
@@ -334,8 +432,11 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.photo_camera_rounded,
-                                  color: Colors.white, size: 28),
+                              Icon(
+                                Icons.photo_camera_rounded,
+                                color: Colors.white,
+                                size: 28,
+                              ),
                               SizedBox(height: 6),
                               Text(
                                 'Change',
@@ -381,8 +482,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 14),
           // role pill
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 12, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
               color: DiiColors.yellow,
               borderRadius: BorderRadius.circular(20),
@@ -400,8 +500,7 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(height: 10),
           // status pill
           Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 12, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: BoxDecoration(
               color: u.isActive
                   ? DiiColors.blue.withValues(alpha: 0.08)
@@ -417,9 +516,7 @@ class _ProfilePageState extends State<ProfilePage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  u.isActive
-                      ? Icons.check_circle_rounded
-                      : Icons.block_rounded,
+                  u.isActive ? Icons.check_circle_rounded : Icons.block_rounded,
                   size: 12,
                   color: u.isActive ? DiiColors.blue : DiiColors.danger,
                 ),
@@ -465,11 +562,12 @@ class _ProfilePageState extends State<ProfilePage> {
                       _clearPickedAvatar();
                       setState(() => _removeAvatar = true);
                     },
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        color: DiiColors.danger),
+                    icon: const Icon(
+                      Icons.delete_outline_rounded,
+                      color: DiiColors.danger,
+                    ),
                     style: IconButton.styleFrom(
-                      backgroundColor:
-                          DiiColors.danger.withValues(alpha: 0.08),
+                      backgroundColor: DiiColors.danger.withValues(alpha: 0.08),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -549,7 +647,8 @@ class _ProfilePageState extends State<ProfilePage> {
           Row(
             children: [
               Container(
-                width: 4, height: 20,
+                width: 4,
+                height: 20,
                 decoration: BoxDecoration(
                   color: DiiColors.yellow,
                   borderRadius: BorderRadius.circular(2),
@@ -607,7 +706,8 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Row(
         children: [
           Container(
-            width: 38, height: 38,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: DiiColors.blue.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
@@ -643,10 +743,8 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _divider() => Divider(
-        height: 1,
-        color: DiiColors.border.withValues(alpha: 0.6),
-      );
+  Widget _divider() =>
+      Divider(height: 1, color: DiiColors.border.withValues(alpha: 0.6));
 
   Widget _editForm(User u) {
     return Column(
@@ -754,9 +852,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   onPressed: _saving ? null : _save,
                   icon: _saving
                       ? const SizedBox(
-                          width: 16, height: 16,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: Colors.white),
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
                         )
                       : const Icon(Icons.save_rounded, size: 16),
                   label: const Text('Save Changes'),
@@ -776,11 +877,18 @@ class _ProfilePageState extends State<ProfilePage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                ElevatedButton.icon(
-                  onPressed: () => setState(() => _editing = true),
-                  icon: const Icon(Icons.edit_rounded, size: 16),
-                  label: const Text('Edit Profile'),
-                ),
+                if (context.read<AuthState>().user?.isStudent ?? false)
+                  ElevatedButton.icon(
+                    onPressed: _changePassword,
+                    icon: const Icon(Icons.lock_reset_rounded, size: 16),
+                    label: const Text('Change Password'),
+                  )
+                else
+                  ElevatedButton.icon(
+                    onPressed: () => setState(() => _editing = true),
+                    icon: const Icon(Icons.edit_rounded, size: 16),
+                    label: const Text('Edit Profile'),
+                  ),
               ],
             ),
     );

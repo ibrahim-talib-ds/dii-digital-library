@@ -34,217 +34,55 @@ class _LoginPageState extends State<LoginPage>
 
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    final wide = w >= 950;
-
-    if (!wide) {
-      return Scaffold(
-        backgroundColor: DiiColors.blue,
-        body: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                _topBanner(),
-                Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(28),
-                    ),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(20, 22, 20, 32),
-                  child: _formArea(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Row(
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          Expanded(flex: 5, child: _leftImage()),
-          Expanded(
-            flex: 5,
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 56,
-                  vertical: 32,
-                ),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: _formArea(),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ─── left image panel ───
-  Widget _leftImage() {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Image.asset(
-          'assets/images/university.png',
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Image.asset(
-            'assets/images/library.png',
+          Image.asset(
+            'assets/images/university.png',
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Container(color: DiiColors.blue),
-          ),
-        ),
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                DiiColors.blue.withValues(alpha: 0.86),
-                DiiColors.deep.withValues(alpha: 0.94),
-              ],
+            errorBuilder: (_, __, ___) => Image.asset(
+              'assets/images/library.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) =>
+                  Container(color: DiiColors.background),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(48),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // ─── brand (clickable to go back) ───
-              InkWell(
-                onTap: () => context.go(DiiRoutes.splash),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Image.asset(
-                        'assets/images/digital_library.png',
-                        width: 250,
-                        fit: BoxFit.contain,
-                      ),
+          SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 600;
+                return SingleChildScrollView(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 16 : 28,
+                    vertical: compact ? 18 : 32,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight - (compact ? 36 : 64),
                     ),
-                  ],
-                ),
-              ),
-              // ─── tagline ───
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: DiiColors.yellow.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: DiiColors.yellow.withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: Text(
-                      _isLibrarian ? 'LIBRARIAN ACCESS' : 'STUDENT ACCESS',
-                      style: GoogleFonts.inter(
-                        color: DiiColors.yellow,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.8,
+                    child: Center(
+                      child: Container(
+                        width: 520,
+                        padding: EdgeInsets.all(compact ? 20 : 32),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: DiiColors.border),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x33000000),
+                              blurRadius: 34,
+                              offset: Offset(0, 16),
+                            ),
+                          ],
+                        ),
+                        child: _formArea(),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(
-                    _isLibrarian
-                        ? 'Manage the library\nfrom one place.'
-                        : 'Your entire library,\nin one place.',
-                    style: GoogleFonts.interTight(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      height: 1.1,
-                      letterSpacing: -1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    _isLibrarian
-                        ? 'Approve requests, manage books, receive returns, and track students.'
-                        : 'Browse books for your courses, request physical copies, and keep track of your loans.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.85),
-                      height: 1.6,
-                    ),
-                  ),
-                ],
-              ),
-              Text(
-                '© Dushanbe Innovation Institute',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.5),
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ─── phone banner ───
-  Widget _topBanner() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 56),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [DiiColors.blue, DiiColors.deep],
-        ),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () => context.go(DiiRoutes.splash),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Image.asset(
-                'assets/images/digital_library.png',
-                width: 245,
-                fit: BoxFit.contain,
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const SizedBox(height: 6),
-          Text(
-            _isLibrarian ? 'Librarian sign in' : 'Student sign in',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.8),
-              fontSize: 13,
+                );
+              },
             ),
           ),
         ],
@@ -323,9 +161,12 @@ class _LoginPageState extends State<LoginPage>
               fontWeight: FontWeight.w600,
               fontSize: 13.5,
             ),
-            tabs: const [
-              Tab(text: 'Login', height: 44),
-              Tab(text: 'Sign up', height: 44),
+            tabs: [
+              const Tab(text: 'Login', height: 44),
+              Tab(
+                text: _isLibrarian ? 'Staff registration' : 'New student',
+                height: 44,
+              ),
             ],
           ),
         ),
@@ -338,11 +179,59 @@ class _LoginPageState extends State<LoginPage>
             physics: const NeverScrollableScrollPhysics(),
             children: [
               _LoginForm(isLibrarian: _isLibrarian),
-              _SignupFlow(isLibrarian: _isLibrarian),
+              _isLibrarian
+                  ? _SignupFlow(isLibrarian: true)
+                  : const _StudentActivationNotice(),
             ],
           ),
         ),
       ],
+    );
+  }
+}
+
+class _StudentActivationNotice extends StatelessWidget {
+  const _StudentActivationNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: DiiColors.background,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: DiiColors.border),
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.verified_user_outlined, size: 30, color: DiiColors.blue),
+          SizedBox(height: 14),
+          Text(
+            'New student account',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Student accounts are activated after the library verifies your identity against official university records. A student number alone is not enough to prove identity.',
+            style: TextStyle(
+              color: DiiColors.textSecondary,
+              height: 1.5,
+              fontSize: 13,
+            ),
+          ),
+          SizedBox(height: 12),
+          Text(
+            'Please contact the library desk for account activation. Online activation will be enabled after the university verification service is connected.',
+            style: TextStyle(
+              color: DiiColors.textPrimary,
+              height: 1.5,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

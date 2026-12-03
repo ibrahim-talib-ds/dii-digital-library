@@ -153,6 +153,11 @@ def update_user(
 ):
     is_admin = me.role == UserRole.admin
     is_self  = me.id == user_id
+    if me.role == UserRole.student and is_self:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Official student profile details are read-only. Use Change Password for account security.",
+        )
     if not (is_self or is_admin):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed")
 

@@ -93,6 +93,29 @@ class AuthRepository {
     }
   }
 
+  /// Change the signed-in user's password after verifying the current password.
+  Future<Result<bool>> changePassword({
+    required String currentPassword,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    try {
+      await _client.post(
+        '/auth/change-password',
+        body: {
+          'current_password': currentPassword,
+          'new_password': newPassword,
+          'confirm_password': confirmPassword,
+        },
+      );
+      return const Ok(true);
+    } on ApiException catch (e) {
+      return Err(e);
+    } catch (e) {
+      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
+    }
+  }
+
   /// Try to restore the session from a stored refresh token.
   /// Returns null if no session, Err if refresh fails.
   Future<Result<User>?> restoreSession() async {

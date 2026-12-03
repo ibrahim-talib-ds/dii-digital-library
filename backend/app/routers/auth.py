@@ -53,85 +53,28 @@ def _issue_tokens(session: Session, user: User) -> TokenOut:
 # GET /auth/roster/{student_number} — lookup student info
 # ═══════════════════════════════════════════════════════════════
 @router.get("/roster/{student_number}")
-def lookup_roster(
-    student_number: str,
-    session: Annotated[Session, Depends(get_session)],
-):
-    row = session.get(Student, student_number)
-    if not row:
-        raise HTTPException(
-            status.HTTP_404_NOT_FOUND,
-            "Student number not found. Ask the librarian to register you.",
-        )
-
-    # Also check if they've already created an account
-    exists = session.exec(
-        select(User).where(User.student_number == student_number)
-    ).first()
-
-    return {
-        "student_number": row.student_number,
-        "name": row.name,
-        "email": row.email,
-        "department": row.department,
-        "course": row.course,
-        "year": row.year,
-        "photo_url": row.photo_url,
-        "study_status": row.study_status,
-        "has_account": exists is not None,
-    }
+def lookup_roster(student_number: str):
+    # A student number is an identifier, not proof of identity. Do not expose
+    # names/emails or allow account activation until an official verification
+    # challenge (university API + verified contact channel) is configured.
+    raise HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "Student activation is temporarily unavailable until university identity verification is configured.",
+    )
 
 
 # ═══════════════════════════════════════════════════════════════
 # POST /auth/signup
 # ═══════════════════════════════════════════════════════════════
 @router.post("/signup", response_model=TokenOut, status_code=status.HTTP_201_CREATED)
-def signup(
-    body: SignupIn,
-    session: Annotated[Session, Depends(get_session)],
-):
-    student = session.get(Student, body.student_number)
-    if not student:
-        raise HTTPException(
-            status.HTTP_403_FORBIDDEN,
-            "Student number not registered. Ask the librarian.",
-        )
-
-    existing = session.exec(
-        select(User).where(User.student_number == body.student_number)
-    ).first()
-    if existing:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Account already exists")
-
-    if student.study_status not in ("active", "short_term"):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Student is not currently eligible to create a library account")
-    if student.study_status == "short_term":
-        today = datetime.now(timezone.utc).date()
-        if not student.enrollment_start or not student.enrollment_end or not (student.enrollment_start <= today <= student.enrollment_end):
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "Student enrolment period is not active")
-    if not student.email:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Add a verified university email to the student record before account registration")
-
-    user = User(
-        student_number=student.student_number,
-        student_id=student.student_number,
-        email=student.email,
-        name=student.name,
-        password_hash=hash_password(body.password),
-        role=UserRole.student,
-        status=UserStatus.active,
-        department=student.department,
-        course=student.course,
-        avatar_url=student.photo_url,
-        year=student.year,
-        borrow_limit=DEFAULT_LIMITS[UserRole.student],
+def signup(body: SignupIn):
+    # Do not accept a student number + user-chosen password as identity proof.
+    # Enable activation only after the university API and a verified OTP flow
+    # have been integrated.
+    raise HTTPException(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "New student activation is not available yet. Please contact the library until university verification is enabled.",
     )
-    session.add(user)
-    session.commit()
-    session.refresh(user)
-    return _issue_tokens(session, user)
-
-
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -246,3 +189,38 @@ def logout(
         session.add(rt)
         session.commit()
     return {"ok": True}
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=72)
+    new_password: str = Field(min_length=10, max_length=72)
+    confirm_password: str = Field(min_length=10, max_length=72)
+
+
+@router.post("/change-password")
+def change_password(
+    body: ChangePasswordIn,
+    session: Annotated[Session, Depends(get_session)],
+    user: CurrentUser,
+):
+    if body.new_password != body.confirm_password:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "New password and confirmation do not match")
+    if body.current_password == body.new_password:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Choose a password different from your current password")
+    if not verify_password(body.current_password, user.password_hash):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
+
+    user.password_hash = hash_password(body.new_password)
+    user.updated_at = datetime.now(timezone.utc)
+    session.add(user)
+
+    # Revoke every refresh token so other signed-in devices must authenticate again.
+    tokens = session.exec(select(RefreshToken).where(
+        RefreshToken.user_id == user.id,
+        RefreshToken.revoked_at.is_(None),
+    )).all()
+    for token in tokens:
+        token.revoked_at = datetime.now(timezone.utc)
+        session.add(token)
+    session.commit()
+    return {"ok": True, "message": "Password changed. Please sign in again on your other devices."}
