@@ -95,42 +95,92 @@ class _LoginPageState extends State<LoginPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // back button
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => context.go(DiiRoutes.splash),
-            icon: const Icon(Icons.arrow_back_rounded, size: 16),
-            label: Text(
-              _isLibrarian ? 'Librarian' : 'Student',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+        // A restrained university identity: logo, clear heading and plain language.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Image.asset(
+              'assets/images/digital_library.png',
+              width: 48,
+              height: 48,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Container(
+                width: 48,
+                height: 48,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: DiiColors.blue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'DII',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
             ),
-            style: TextButton.styleFrom(
-              foregroundColor: DiiColors.blue,
-              padding: EdgeInsets.zero,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'DII DIGITAL LIBRARY',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                      color: DiiColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Your university library',
+                    style: TextStyle(
+                      color: DiiColors.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.go(DiiRoutes.splash),
+              icon: const Icon(Icons.close_rounded),
+              color: DiiColors.textSecondary,
+            ),
+          ],
+        ),
+        const SizedBox(height: 28),
+        Container(
+          width: 38,
+          height: 3,
+          decoration: BoxDecoration(
+            color: DiiColors.yellow,
+            borderRadius: BorderRadius.circular(3),
           ),
         ),
-        const SizedBox(height: 12),
-
+        const SizedBox(height: 18),
         Text(
-          _isLibrarian ? 'Librarian Sign In' : 'Student Sign In',
+          _isLibrarian ? 'Staff sign in' : 'Welcome back',
           style: GoogleFonts.interTight(
-            fontSize: 28,
-            fontWeight: FontWeight.w900,
+            fontSize: 30,
+            fontWeight: FontWeight.w800,
             color: DiiColors.textPrimary,
-            letterSpacing: -0.6,
+            letterSpacing: -0.8,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 7),
         Text(
-          _isLibrarian
-              ? 'Use your staff ID and password'
-              : 'Enter your student number and password, or create an account',
+          _isLibrarian ? 'Sign in with the staff account issued to you.' : 'Sign in with the student number and password registered with the library.',
           style: const TextStyle(
             color: DiiColors.textSecondary,
-            fontSize: 13,
-            height: 1.5,
+            fontSize: 13.5,
+            height: 1.55,
           ),
         ),
         const SizedBox(height: 24),
@@ -162,7 +212,7 @@ class _LoginPageState extends State<LoginPage>
               fontSize: 13.5,
             ),
             tabs: [
-              const Tab(text: 'Login', height: 44),
+              const Tab(text: 'Sign in', height: 44),
               Tab(
                 text: _isLibrarian ? 'Staff registration' : 'New student',
                 height: 44,
@@ -208,12 +258,12 @@ class _StudentActivationNotice extends StatelessWidget {
           Icon(Icons.verified_user_outlined, size: 30, color: DiiColors.blue),
           SizedBox(height: 14),
           Text(
-            'New student account',
+            'Need a library account?',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
           SizedBox(height: 8),
           Text(
-            'Student accounts are activated after the library verifies your identity against official university records. A student number alone is not enough to prove identity.',
+            'Visit the library desk with your university ID. Staff will check your details and help you activate your account.',
             style: TextStyle(
               color: DiiColors.textSecondary,
               height: 1.5,
@@ -222,7 +272,7 @@ class _StudentActivationNotice extends StatelessWidget {
           ),
           SizedBox(height: 12),
           Text(
-            'Please contact the library desk for account activation. Online activation will be enabled after the university verification service is connected.',
+            'For your security, entering another student’s number cannot create or open an account.',
             style: TextStyle(
               color: DiiColors.textPrimary,
               height: 1.5,
@@ -359,7 +409,7 @@ class _LoginFormState extends State<_LoginForm> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Forgot password? Contact the librarian.',
+                  'Need help signing in? Please ask at the library desk.',
                   style: TextStyle(
                     fontSize: 11.5,
                     color: DiiColors.blue.withValues(alpha: 0.8),
