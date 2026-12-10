@@ -39,7 +39,7 @@ Future<void> main() async {
   notifState = NotificationsState(repo: notificationsRepo);
 
   authState.addListener(() {
-    if (authState.isAuthenticated) {
+    if (authState.isAuthenticated && !(authState.user?.mustChangePassword ?? false)) {
       notifState.startStream();
       notifState.refresh();
     } else {

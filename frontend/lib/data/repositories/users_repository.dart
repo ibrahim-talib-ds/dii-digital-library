@@ -1,9 +1,8 @@
 import '../../core/result.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
-import '../models/user.dart';
-import '../models/student.dart';
 import '../models/paginated.dart';
+import '../models/user.dart';
 
 class UsersRepository {
   UsersRepository(this._client);
@@ -11,6 +10,8 @@ class UsersRepository {
 
   Future<Result<Paginated<User>>> list({
     String? role,
+    String? studyStatus,
+    bool? hasAccount,
     String? search,
     int page = 1,
     int size = 20,
@@ -20,6 +21,9 @@ class UsersRepository {
         '/users',
         query: {
           if (role != null) 'role': role,
+          if (studyStatus != null && studyStatus.isNotEmpty)
+            'study_status': studyStatus,
+          if (hasAccount != null) 'has_account': '$hasAccount',
           if (search != null && search.isNotEmpty) 'search': search,
           'page': '$page',
           'size': '$size',
@@ -42,6 +46,8 @@ class UsersRepository {
     required String password,
     required String role,
     String? department,
+    String? course,
+    int? year,
   }) async {
     try {
       final data = await _client.post(
@@ -54,6 +60,8 @@ class UsersRepository {
           'role': role,
           if (department != null && department.isNotEmpty)
             'department': department,
+          if (course != null && course.isNotEmpty) 'course': course,
+          if (year != null) 'year': year,
         },
       );
       return Ok(User.fromJson(data as Map<String, dynamic>));
@@ -64,34 +72,7 @@ class UsersRepository {
     }
   }
 
-  Future<Result<Paginated<Student>>> listStudents({
-    String? search,
-    String? studyStatus,
-    int page = 1,
-    int size = 100,
-  }) async {
-    try {
-      final data = await _client.get(
-        '/students',
-        query: {
-          if (search != null && search.isNotEmpty) 'search': search,
-          if (studyStatus != null && studyStatus.isNotEmpty)
-            'study_status': studyStatus,
-          'page': '$page',
-          'size': '$size',
-        },
-      );
-      return Ok(
-        Paginated.fromJson(data as Map<String, dynamic>, Student.fromJson),
-      );
-    } on ApiException catch (e) {
-      return Err(e);
-    } catch (e) {
-      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
-    }
-  }
-
-  Future<Result<Student>> quickRegister({
+  Future<Result<User>> quickRegisterStudent({
     required String studentNumber,
     required String name,
     String? email,
@@ -101,7 +82,7 @@ class UsersRepository {
   }) async {
     try {
       final data = await _client.post(
-        '/students',
+        '/users/quick-student',
         body: {
           'student_number': studentNumber,
           'name': name,
@@ -113,7 +94,7 @@ class UsersRepository {
           'study_status': 'active',
         },
       );
-      return Ok(Student.fromJson(data as Map<String, dynamic>));
+      return Ok(User.fromJson(data as Map<String, dynamic>));
     } on ApiException catch (e) {
       return Err(e);
     } catch (e) {
@@ -121,13 +102,21 @@ class UsersRepository {
     }
   }
 
-  Future<Result<Student>> updateStudent(
-    String number,
-    Map<String, dynamic> body,
-  ) async {
+  Future<Result<String>> resetTemporaryPassword(String userId) async {
     try {
-      final data = await _client.patch('/students/$number', body: body);
-      return Ok(Student.fromJson(data as Map<String, dynamic>));
+      final data = await _client.post('/users/$userId/reset-password');
+      return Ok((data as Map<String, dynamic>)['temporary_password'] as String);
+    } on ApiException catch (e) {
+      return Err(e);
+    } catch (e) {
+      return Err(ApiException(ApiErrorKind.unknown, e.toString()));
+    }
+  }
+
+  Future<Result<String>> revealTemporaryPassword(String userId) async {
+    try {
+      final data = await _client.get('/users/$userId/temporary-password');
+      return Ok((data as Map<String, dynamic>)['temporary_password'] as String);
     } on ApiException catch (e) {
       return Err(e);
     } catch (e) {
@@ -157,7 +146,6 @@ class UsersRepository {
     }
   }
 
-  /// Send an in-app notification message to a user.
   Future<Result<void>> sendMessage(
     String userId, {
     required String title,

@@ -9,7 +9,6 @@ from app.routers import books as books_router
 from app.routers import borrowings as borrowings_router
 from app.routers import notifications as notifications_router
 from app.routers import users as users_router
-from app.routers import students as students_router
 from app.routers import reports as reports_router
 from app.routers import messages as messages_router
 from app.routers import ai as ai_router
@@ -49,7 +48,6 @@ app.include_router(books_router.router)
 app.include_router(borrowings_router.router)
 app.include_router(notifications_router.router)
 app.include_router(users_router.router)
-app.include_router(students_router.router)
 app.include_router(reports_router.router)
 app.include_router(messages_router.router)
 app.include_router(ai_router.router)

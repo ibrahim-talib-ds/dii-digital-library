@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/breakpoints.dart';
 import '../../../core/colors.dart';
 import '../../../core/result.dart';
-import '../../../data/models/student.dart';
+import '../../../data/models/user.dart';
 import '../../../data/models/book.dart';
 import '../../../data/repositories/books_repository.dart';
 import '../../../data/repositories/borrowings_repository.dart';
@@ -25,7 +26,7 @@ class StudentsPage extends StatefulWidget {
 class _StudentsPageState extends State<StudentsPage> {
   final _search = TextEditingController();
   String? _status;
-  late Future<Result<Paginated<Student>>> _future;
+  late Future<Result<Paginated<User>>> _future;
 
   static const _statuses = <String, String>{
     'active': 'Active',
@@ -50,7 +51,7 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   void _load() {
-    _future = context.read<UsersRepository>().listStudents(
+    _future = context.read<UsersRepository>().list(role: 'student', 
       search: _search.text.trim(),
       studyStatus: _status,
       size: 100,
@@ -131,7 +132,7 @@ class _StudentsPageState extends State<StudentsPage> {
     }
     if (values == null || !mounted) return;
     final yearValue = int.tryParse(values['year'] ?? '');
-    final result = await context.read<UsersRepository>().quickRegister(
+    final result = await context.read<UsersRepository>().quickRegisterStudent(
       studentNumber: values['number']!,
       name: values['name']!,
       email: values['email'],
@@ -149,9 +150,9 @@ class _StudentsPageState extends State<StudentsPage> {
     }
   }
 
-  Future<void> _editStudent(Student student) async {
+  Future<void> _editStudent(User student) async {
     final name = TextEditingController(text: student.name);
-    final email = TextEditingController(text: student.email ?? '');
+    final email = TextEditingController(text: student.email);
     final department = TextEditingController(text: student.department ?? '');
     final course = TextEditingController(text: student.course ?? '');
     final year = TextEditingController(text: student.year?.toString() ?? '');
@@ -229,8 +230,7 @@ class _StudentsPageState extends State<StudentsPage> {
       _message('Academic year must be between 1 and 8', error: true);
       return;
     }
-    final result = await context.read<UsersRepository>().updateStudent(
-      student.studentNumber,
+    final result = await context.read<UsersRepository>().update(student.id,
       {
         'name': values['name'],
         'email': (values['email'] ?? '').isEmpty ? null : values['email'],
@@ -251,8 +251,8 @@ class _StudentsPageState extends State<StudentsPage> {
     }
   }
 
-  Future<void> _createLoginAccount(Student student) async {
-    final email = TextEditingController(text: student.email ?? '');
+  Future<void> _createLoginAccount(User student) async {
+    final email = TextEditingController(text: student.email);
     final password = TextEditingController();
     final formKey = GlobalKey<FormState>();
     final values = await showDialog<Map<String, String>?>(
@@ -341,7 +341,112 @@ class _StudentsPageState extends State<StudentsPage> {
     }
   }
 
-  Future<void> _changeStatus(Student student) async {
+  Future<void> _resetTemporaryPassword(User student) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reset student password?'),
+        content: Text('A new temporary password will replace the current password for ${student.name}. Existing sessions will be signed out.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Generate password')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await context.read<UsersRepository>().resetTemporaryPassword(student.id);
+    if (!mounted) return;
+    switch (result) {
+      case Ok(:final data):
+        _refresh();
+        await _showTemporaryPassword(student, data, newlyGenerated: true);
+      case Err(:final error):
+        _message(error.toString(), error: true);
+    }
+  }
+
+  Future<void> _viewTemporaryPassword(User student) async {
+    final result = await context.read<UsersRepository>().revealTemporaryPassword(student.id);
+    if (!mounted) return;
+    switch (result) {
+      case Ok(:final data):
+        await _showTemporaryPassword(student, data);
+      case Err(:final error):
+        _message(error.toString(), error: true);
+        _refresh();
+    }
+  }
+
+  Future<void> _showTemporaryPassword(User student, String password, {bool newlyGenerated = false}) async {
+    var visible = false;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(newlyGenerated ? 'Temporary password generated' : 'Temporary password'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(student.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text('Student number: ${student.studentNumber}', style: const TextStyle(color: DiiColors.textSecondary, fontSize: 12)),
+                const SizedBox(height: 16),
+                TextFormField(
+                  initialValue: password,
+                  readOnly: true,
+                  obscureText: !visible,
+                  decoration: InputDecoration(
+                    labelText: 'Temporary password',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: visible ? 'Hide password' : 'Show password',
+                      onPressed: () => setDialogState(() => visible = !visible),
+                      icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text('Give this password to the student. It expires after 24 hours and must be changed after login.', style: TextStyle(fontSize: 12, color: DiiColors.textSecondary)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: password));
+                if (ctx.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Temporary password copied')));
+              },
+              icon: const Icon(Icons.copy, size: 16),
+              label: const Text('Copy password'),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _passwordActions(User student) => Wrap(
+    spacing: 2,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      TextButton.icon(
+        onPressed: () => _resetTemporaryPassword(student),
+        icon: const Icon(Icons.lock_reset_rounded, size: 17),
+        label: const Text('Reset'),
+      ),
+      if (student.temporaryPasswordAvailable)
+        IconButton(
+          tooltip: 'Show and copy temporary password',
+          onPressed: () => _viewTemporaryPassword(student),
+          icon: const Icon(Icons.visibility_outlined, size: 19),
+        ),
+    ],
+  );
+
+  Future<void> _changeStatus(User student) async {
     var status = student.studyStatus;
     var leaveAllowed = student.leaveBorrowingAllowed;
     var alumniAllowed = student.alumniBorrowingAllowed;
@@ -482,8 +587,7 @@ class _StudentsPageState extends State<StudentsPage> {
       payload['enrollment_start'] = values['enrollment_start'];
       payload['enrollment_end'] = values['enrollment_end'];
     }
-    final result = await context.read<UsersRepository>().updateStudent(
-      student.studentNumber,
+    final result = await context.read<UsersRepository>().update(student.id,
       payload,
     );
     if (!mounted) return;
@@ -496,7 +600,7 @@ class _StudentsPageState extends State<StudentsPage> {
     }
   }
 
-  Future<void> _requestOnlineBook(Student student) async {
+  Future<void> _requestOnlineBook(User student) async {
     final search = TextEditingController();
     var matches = <Book>[];
     Book? selected;
@@ -682,6 +786,7 @@ class _StudentsPageState extends State<StudentsPage> {
   Widget build(BuildContext context) {
     final phone = DiiBreakpoints.isPhone(context);
     final canChangeStatus = context.watch<AuthState>().user?.isAdmin ?? false;
+    final canManageAccounts = context.watch<AuthState>().user?.isStaff ?? false;
     return ResponsiveShell(
       currentRoute: '/students',
       child: SafeArea(
@@ -764,7 +869,7 @@ class _StudentsPageState extends State<StudentsPage> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  FutureBuilder<Result<Paginated<Student>>>(
+                  FutureBuilder<Result<Paginated<User>>>(
                     future: _future,
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting)
@@ -775,9 +880,9 @@ class _StudentsPageState extends State<StudentsPage> {
                       if (!snapshot.hasData)
                         return _error('Unable to load student directory.');
                       final result = snapshot.data!;
-                      if (result is Err<Paginated<Student>>)
+                      if (result is Err<Paginated<User>>)
                         return _error(result.error.toString());
-                      final page = (result as Ok<Paginated<Student>>).data;
+                      final page = (result as Ok<Paginated<User>>).data;
                       if (page.items.isEmpty) return _empty();
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -793,10 +898,10 @@ class _StudentsPageState extends State<StudentsPage> {
                           if (phone)
                             ...page.items.map(
                               (student) =>
-                                  _studentCard(student, canChangeStatus),
+                                  _studentCard(student, canChangeStatus, canManageAccounts),
                             )
                           else
-                            _desktopTable(page.items, canChangeStatus),
+                            _desktopTable(page.items, canChangeStatus, canManageAccounts),
                         ],
                       );
                     },
@@ -811,8 +916,9 @@ class _StudentsPageState extends State<StudentsPage> {
   }
 
   Widget _desktopTable(
-    List<Student> students,
+    List<User> students,
     bool canChangeStatus,
+    bool canManageAccounts,
   ) => Container(
     width: double.infinity,
     decoration: BoxDecoration(
@@ -829,6 +935,7 @@ class _StudentsPageState extends State<StudentsPage> {
           DataColumn(label: Text('DEPARTMENT / YEAR')),
           DataColumn(label: Text('STUDY STATUS')),
           DataColumn(label: Text('LIBRARY ACCOUNT')),
+          DataColumn(label: Text('TEMPORARY PASSWORD')),
           DataColumn(label: Text('ACTIONS')),
         ],
         rows: students
@@ -862,6 +969,7 @@ class _StudentsPageState extends State<StudentsPage> {
                   ),
                   DataCell(_statusPill(s)),
                   DataCell(_accountLabel(s)),
+                  DataCell(canManageAccounts && s.hasAccount ? _passwordActions(s) : const Text('—')),
                   DataCell(
                     Wrap(
                       spacing: 4,
@@ -903,7 +1011,7 @@ class _StudentsPageState extends State<StudentsPage> {
     ),
   );
 
-  Widget _studentCard(Student s, bool canChangeStatus) => Container(
+  Widget _studentCard(User s, bool canChangeStatus, bool canManageAccounts) => Container(
     margin: const EdgeInsets.only(bottom: 10),
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
@@ -929,7 +1037,7 @@ class _StudentsPageState extends State<StudentsPage> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [_statusPill(s), _accountLabel(s)],
+          children: [_statusPill(s), _accountLabel(s), if (canManageAccounts && s.hasAccount) _passwordActions(s)],
         ),
         Wrap(
           alignment: WrapAlignment.end,
@@ -964,7 +1072,7 @@ class _StudentsPageState extends State<StudentsPage> {
     ),
   );
 
-  Widget _statusPill(Student s) {
+  Widget _statusPill(User s) {
     final color = s.canBorrow ? DiiColors.blue : DiiColors.danger;
     final label = s.studyStatus == 'temporary_leave' && s.leaveBorrowingAllowed
         ? 'Temporary Leave · Exception'
@@ -988,7 +1096,7 @@ class _StudentsPageState extends State<StudentsPage> {
     );
   }
 
-  Widget _accountLabel(Student s) => Container(
+  Widget _accountLabel(User s) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     decoration: BoxDecoration(
       color: const Color(0xFFF1F4F8),

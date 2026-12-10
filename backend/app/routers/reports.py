@@ -5,18 +5,14 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlmodel import Session, select
 
-from app.database import get_session
-from app.models import Book, Borrowing, User, Student
-from app.models.enums import BorrowStatus, UserRole
 from app.auth.deps import StaffUser
-
+from app.database import get_session
+from app.models import Book, Borrowing, User
+from app.models.enums import BorrowStatus, UserRole
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
-# ═══════════════════════════════════════════════════════════════
-# GET /reports/summary — dashboard cards
-# ═══════════════════════════════════════════════════════════════
 @router.get("/summary")
 def summary(
     session: Annotated[Session, Depends(get_session)],
@@ -39,7 +35,9 @@ def summary(
     ).one()
 
     total_students = session.exec(
-        select(func.count()).select_from(Student)
+        select(func.count()).select_from(User).where(
+            User.deleted_at.is_(None), User.role == UserRole.student
+        )
     ).one()
 
     total_librarians = session.exec(
@@ -101,9 +99,6 @@ def summary(
     }
 
 
-# ═══════════════════════════════════════════════════════════════
-# GET /reports/overdue — list of overdue loans
-# ═══════════════════════════════════════════════════════════════
 @router.get("/overdue")
 def overdue(
     session: Annotated[Session, Depends(get_session)],
@@ -111,9 +106,9 @@ def overdue(
 ):
     now = datetime.now(timezone.utc)
     stmt = (
-        select(Borrowing, Book.title, Student.name, Student.student_number)
+        select(Borrowing, Book.title, User.name, User.student_number)
         .join(Book, Book.id == Borrowing.book_id)
-        .join(Student, Student.student_number == Borrowing.student_id)
+        .join(User, User.student_number == Borrowing.student_id)
         .where(
             Borrowing.status == BorrowStatus.approved,
             Borrowing.due_at < now,
@@ -121,7 +116,6 @@ def overdue(
         .order_by(Borrowing.due_at)
     )
     rows = session.exec(stmt).all()
-
     result = []
     for b, book_title, user_name, student_number in rows:
         days_overdue = (now - b.due_at).days if b.due_at else 0
@@ -138,9 +132,6 @@ def overdue(
     return {"items": result, "total": len(result)}
 
 
-# ═══════════════════════════════════════════════════════════════
-# GET /reports/popular — top borrowed books
-# ═══════════════════════════════════════════════════════════════
 @router.get("/popular")
 def popular(
     session: Annotated[Session, Depends(get_session)],
@@ -169,7 +160,6 @@ def popular(
         .limit(limit)
     )
     rows = session.exec(stmt).all()
-
     items = [
         {
             "book_id": str(row[0]),

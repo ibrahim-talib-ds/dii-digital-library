@@ -8,7 +8,7 @@ import '../../../core/breakpoints.dart';
 import '../../../core/colors.dart';
 import '../../../core/result.dart';
 import '../../../data/models/book.dart';
-import '../../../data/models/student.dart';
+import '../../../data/models/user.dart';
 import '../../../data/repositories/books_repository.dart';
 import '../../../data/repositories/borrowings_repository.dart';
 import '../../../data/repositories/users_repository.dart';
@@ -24,8 +24,8 @@ class IssueBookPage extends StatefulWidget {
 class _IssueBookPageState extends State<IssueBookPage> {
   // student
   final _studentCtl = TextEditingController();
-  Student? _student;
-  List<Student> _studentSuggestions = [];
+  User? _student;
+  List<User> _studentSuggestions = [];
   Timer? _studentDebounce;
   bool _studentTyping = false;
   String? _studentError;
@@ -65,7 +65,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
     setState(() => _studentTyping = true);
 
     final repo = context.read<UsersRepository>();
-    final res = await repo.listStudents(search: q, size: 8);
+    final res = await repo.list(role: 'student', search: q, size: 8);
 
     if (!mounted) return;
     switch (res) {
@@ -87,7 +87,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
     }
   }
 
-  void _selectStudent(Student u) {
+  void _selectStudent(User u) {
     setState(() {
       _student = u;
       _studentCtl.text = '${u.studentNumber} — ${u.name}';
@@ -608,7 +608,7 @@ class _IssueBookPageState extends State<IssueBookPage> {
     );
   }
 
-  Widget _studentTile(Student u) {
+  Widget _studentTile(User u) {
     final initials = _initials(u.name);
     return Container(
       padding: const EdgeInsets.all(14),

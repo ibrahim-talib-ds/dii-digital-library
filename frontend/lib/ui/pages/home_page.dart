@@ -274,25 +274,51 @@ class _HomePageState extends State<HomePage> {
           ),
         ];
 
-        return Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          children: items
-              .map(
-                (it) => SizedBox(
-                  width: compact
-                      ? (MediaQuery.sizeOf(context).width - 48) / 2
-                      : 170,
-                  child: _statCard(it),
-                ),
-              )
-              .toList(),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final isMobile = compact || constraints.maxWidth < 520;
+            if (isMobile) {
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: _statCard(items[0], compact: true)),
+                      const SizedBox(width: 10),
+                      Expanded(child: _statCard(items[1], compact: true)),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: _statCard(items[2], compact: true)),
+                      const SizedBox(width: 10),
+                      Expanded(child: _statCard(items[3], compact: true)),
+                    ],
+                  ),
+                ],
+              );
+            }
+
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: items
+                  .map(
+                    (it) => SizedBox(
+                      width: 170,
+                      child: _statCard(it),
+                    ),
+                  )
+                  .toList(),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _statCard(_Stat s) {
+  Widget _statCard(_Stat s, {bool compact = false}) {
     final route = switch (s.label) {
       'Books' => DiiRoutes.browse,
       'Available' => '${DiiRoutes.browse}?available=true',
@@ -307,7 +333,9 @@ class _HomePageState extends State<HomePage> {
         borderRadius: BorderRadius.circular(12),
         onTap: () => context.go(route),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: compact
+              ? const EdgeInsets.symmetric(horizontal: 10, vertical: 9)
+              : const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
@@ -319,21 +347,21 @@ class _HomePageState extends State<HomePage> {
           child: Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: compact ? 32 : 36,
+                height: compact ? 32 : 36,
                 decoration: BoxDecoration(
                   color: s.color,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(
                   s.icon,
                   color: s.color == DiiColors.yellow
                       ? DiiColors.blue
                       : Colors.white,
-                  size: 18,
+                  size: compact ? 16 : 18,
                 ),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: compact ? 8 : 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

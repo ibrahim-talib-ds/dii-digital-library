@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.config import settings
-from app.models import User, RefreshToken, Student
+from app.models import User, RefreshToken
 from app.models.enums import UserRole, UserStatus
 from app.schemas import SignupIn, LoginIn, TokenOut, UserOut
 from app.schemas.auth import RefreshIn, LogoutIn
@@ -20,7 +20,7 @@ from app.auth.tokens import (
     hash_refresh_token,
     refresh_expiry,
 )
-from app.auth.deps import CurrentUser
+from app.auth.deps import CurrentUser, PasswordChangeUser
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -134,10 +134,12 @@ def login(
     user = session.exec(
         select(User).where(User.student_number == body.student_number)
     ).first()
-    if not user or user.deleted_at is not None:
+    if not user or user.deleted_at is not None or not user.password_hash:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
     if not verify_password(body.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
+    if user.must_change_password and user.temporary_password_expires_at and user.temporary_password_expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Temporary password expired. Ask a librarian or administrator to generate a new one.")
     if user.status != UserStatus.active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account blocked")
 
@@ -163,7 +165,7 @@ def refresh(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Refresh token expired")
 
     user = session.get(User, rt.user_id)
-    if not user or user.deleted_at is not None:
+    if not user or user.deleted_at is not None or not user.password_hash:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
     if user.status != UserStatus.active:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account blocked")
@@ -201,7 +203,7 @@ class ChangePasswordIn(BaseModel):
 def change_password(
     body: ChangePasswordIn,
     session: Annotated[Session, Depends(get_session)],
-    user: CurrentUser,
+    user: PasswordChangeUser,
 ):
     if body.new_password != body.confirm_password:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "New password and confirmation do not match")
@@ -211,6 +213,9 @@ def change_password(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
 
     user.password_hash = hash_password(body.new_password)
+    user.temporary_password_encrypted = None
+    user.must_change_password = False
+    user.temporary_password_expires_at = None
     user.updated_at = datetime.now(timezone.utc)
     session.add(user)
 

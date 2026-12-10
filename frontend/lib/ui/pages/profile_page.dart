@@ -304,6 +304,15 @@ class _ProfilePageState extends State<ProfilePage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _pageHeader(isPhone),
+                  if (me.mustChangePassword) ...[
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(color: const Color(0xFFFFF7E0), borderRadius: BorderRadius.circular(12), border: Border.all(color: DiiColors.yellow)),
+                      child: const Row(children: [Icon(Icons.lock_reset_rounded, color: DiiColors.blue), SizedBox(width: 10), Expanded(child: Text('You are using a temporary password. For your account security, change it from here when you are ready. You can continue using the Digital Library normally.', style: TextStyle(fontWeight: FontWeight.w700, color: DiiColors.textPrimary))) ]),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                   stackProfileCards
                       ? Column(

@@ -23,7 +23,7 @@ class Borrowing(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: Optional[uuid.UUID] = Field(default=None, foreign_key="users.id", index=True)
-    student_id: str = Field(foreign_key="students.student_number", index=True)
+    student_id: str = Field(foreign_key="users.student_number", index=True)
     book_id: uuid.UUID = Field(foreign_key="books.id", index=True)
     status: BorrowStatus = Field(
         default=BorrowStatus.pending,
